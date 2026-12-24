@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Inventario Cíclico · Programación por Día · QR y Barras</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #dfe4ec;
+      --border-strong: #c6cfdd;
+      --text: #0f172a;
+      --text-muted: #526074;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #b45309;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: var(--font); font-size: 14px; line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--mono); }
+    .hidden { display: none !important; }
+
+
+    /* Menú compacto de módulos inspirado en la referencia */
+    .module-shell { display:grid; grid-template-columns: 178px minmax(0, 1fr); gap:14px; align-items:start; }
+    .module-menu { position:sticky; top:72px; z-index:10; background:linear-gradient(180deg,#0f8fbe 0%,#087fae 100%); border:3px solid #e7fbff; border-radius:6px; box-shadow:0 8px 20px rgba(2,132,174,.22); overflow:hidden; }
+    .module-menu-title { background:#f8feff; color:#2386aa; padding:9px 11px; font-size:12px; font-weight:800; letter-spacing:.02em; display:flex; align-items:center; justify-content:space-between; }
+    .module-menu-title span:last-child { font-size:17px; line-height:1; color:#2994b8; }
+    .module-menu button { width:100%; border:0; border-top:1px solid rgba(255,255,255,.2); background:transparent; color:#e9fbff; padding:10px 10px; display:flex; align-items:center; gap:8px; text-align:left; cursor:pointer; font:600 12px var(--font); transition:background .16s, padding-left .16s; }
+    .module-menu button:hover { background:rgba(255,255,255,.14); padding-left:14px; }
+    .module-menu button.active { background:#22a9d0; box-shadow:inset 4px 0 0 #fff; }
+    .module-menu button .menu-icon { width:21px; height:21px; display:grid; place-items:center; border-radius:50%; background:rgba(255,255,255,.18); font-size:12px; }
+    .module-menu button .menu-count { margin-left:auto; min-width:20px; padding:1px 5px; border-radius:999px; background:rgba(255,255,255,.2); font-size:10px; text-align:center; }
+    .module-menu-foot { padding:8px 10px; background:rgba(0,55,85,.18); color:#c9f5ff; font-size:10px; line-height:1.3; }
+    .home-modules { min-width:0; }
+    .home-module { scroll-margin-top:82px; }
+    .home-modules .home-module { display:none; }
+    .home-modules .home-module.menu-visible { display:block; }
+    .home-module.menu-focus { box-shadow:0 0 0 2px rgba(34,169,208,.34), var(--shadow-sm); }
+    @media (max-width: 760px) {
+      .module-shell { display:block; }
+      .module-menu { position:sticky; top:58px; display:flex; align-items:stretch; overflow-x:auto; border-width:2px; border-radius:8px; margin-bottom:12px; }
+      .module-menu-title { min-width:96px; padding:8px 9px; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; }
+      .module-menu-title span:last-child { display:none; }
+      .module-menu button { min-width:112px; width:auto; border-top:0; border-left:1px solid rgba(255,255,255,.2); padding:8px 10px; }
+      .module-menu button:hover { padding-left:10px; }
+      .module-menu-foot { display:none; }
+    }
+
+    /* Topbar */
+    .topbar { position: sticky; top: 0; z-index: 40; background: #0f172a; color: #fff; border-bottom: 1px solid #1e293b; }
+    .topbar-inner {
+      max-width: 1320px; margin: 0 auto; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #0f766e);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: #94a3b8; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill-status {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .dot.ok { background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.22); }
+    .dot.warn { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.22); }
+    .dot.err { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.22); }
+
+    .btn-top {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid #334155; background: #1e293b; color: #f1f5f9;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s;
+    }
+    .btn-top:hover { background: #334155; }
+    .btn-top.accent { background: #0f766e; border-color: #14b8a6; color: #fff; }
+    .btn-top.accent:hover { background: #115e59; }
+    .badge-count { background: #f59e0b; color: #111827; border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 800; }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 18px 16px 40px; }
+
+    .banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 14px; margin-bottom: 16px; border-radius: var(--radius-sm);
+      background: var(--warning-soft); border: 1px solid #fcd34d; color: #92400e;
+      font-size: 13px; flex-wrap: wrap;
+    }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-alt); border-color: #94a3b8; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn-teal:hover:not(:disabled) { background: #115e59; }
+    .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #047857; }
+    .btn-dark { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn-dark:hover:not(:disabled) { background: #1e293b; }
+    .btn-danger-outline { color: var(--danger); border-color: #fecaca; background: #fff; }
+    .btn-danger-outline:hover:not(:disabled) { background: var(--danger-soft); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-lg { padding: 12px 18px; font-size: 14px; }
+
+    input[type="text"], input[type="number"], input[type="url"], select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+      font-family: var(--font); font-size: 14px; outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15); }
+
+    /* Hero + Day Selector */
+    .hero-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+    .hero-bar h1 { margin: 0; font-size: 21px; letter-spacing: -0.02em; }
+    .hero-bar p { margin: 3px 0 0; color: var(--text-muted); font-size: 13px; }
+    .aux-inline {
+      display: flex; align-items: center; gap: 8px; background: var(--surface);
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 280px;
+    }
+    .aux-inline label { font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+    .aux-inline input { border: none; padding: 4px 6px; font-weight: 600; background: var(--surface-alt); }
+
+    /* Programación por Día Bar */
+    .day-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .day-bar-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .day-bar-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); }
+    .day-chips { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .day-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface-alt); border: 1.5px solid var(--border-strong); color: var(--text);
+      cursor: pointer; transition: all 0.14s ease;
+    }
+    .day-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .day-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .day-chip .cnt {
+      font-size: 11px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.08); color: inherit;
+    }
+    .day-chip.active .cnt { background: rgba(255, 255, 255, 0.22); }
+    .day-chip.today { border-color: var(--teal); }
+    .day-chip.today:not(.active) { background: var(--teal-soft); color: var(--teal); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px; }
+    .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .kpi-val { margin-top: 4px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Pantalla inicial organizada por módulos */
+    .home-modules { display: grid; gap: 16px; }
+    .home-module {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; box-shadow: var(--shadow-sm);
+    }
+    .home-module.module-program { border-top: 4px solid var(--primary); }
+    .home-module.module-report { border-top: 4px solid var(--teal); }
+    .home-module.module-aux { border-top: 4px solid #7c3aed; }
+    .module-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .module-toggle {
+      width: 100%; padding: 0; border: 0; background: transparent; color: inherit;
+      text-align: left; cursor: pointer; appearance: none;
+    }
+    .module-toggle:focus-visible { outline: 3px solid rgba(29, 78, 216, .28); outline-offset: 5px; border-radius: 8px; }
+    .module-toggle:hover h2 { color: var(--primary); }
+    .module-chevron { margin-left: auto; padding: 5px 10px; border-radius: 8px; background: var(--surface-alt); color: var(--text-muted); font-size: 18px; line-height: 1; transition: transform .18s ease; }
+    .module-toggle[aria-expanded="false"] .module-chevron { transform: rotate(-90deg); }
+    .home-module.is-collapsed .module-heading { margin-bottom: 0; }
+    .module-index {
+      width: 36px; height: 36px; flex: 0 0 36px; border-radius: 11px;
+      display: grid; place-items: center; background: var(--primary-soft);
+      color: var(--primary); font-size: 14px; font-weight: 900;
+    }
+    .module-report .module-index { background: var(--teal-soft); color: var(--teal); }
+    .module-aux .module-index { background: #f5f3ff; color: #6d28d9; }
+    .module-heading h2 { margin: 0; font-size: 17px; line-height: 1.25; letter-spacing: -0.02em; }
+    .module-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 12px; }
+    .module-program .day-bar { margin: 0; box-shadow: none; background: #fbfdff; }
+    .module-report .kpi-grid { margin: 0; }
+    .module-report .kpi { min-height: 104px; border-radius: 12px; }
+    .module-report .kpi-val { font-size: 28px; }
+    .report-dashboard { display:flex; flex-direction:column; gap:14px; }
+    .report-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap:0; border:1px solid #d7e0e8; border-radius:12px; overflow:hidden; background:#fff; }
+    .report-kpis .kpi { border:0; border-right:1px solid #e4e9ef; border-radius:0; min-height:110px; padding:14px 16px; position:relative; overflow:hidden; }
+    .report-kpis .kpi:last-child { border-right:0; }
+    .report-kpi-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:#e8f7fb; color:#0785ad; font-size:17px; margin-bottom:7px; }
+    .report-kpis .kpi:nth-child(2) .report-kpi-icon { background:#edf4ff; color:#2563eb; }
+    .report-kpis .kpi:nth-child(3) .report-kpi-icon { background:#ecfdf5; color:#059669; }
+    .report-kpis .kpi:nth-child(4) .report-kpi-icon { background:#fff7ed; color:#c2410c; }
+    .report-kpis .kpi-val { font-size:25px; line-height:1; }
+    .report-kpis .kpi-sub { margin-top:5px; }
+    .report-chart-grid { display:grid; grid-template-columns:1fr 1fr .95fr; gap:14px; align-items:stretch; }
+    .report-chart-card { border:1px solid #d7e0e8; border-radius:12px; background:#fff; padding:13px 15px; min-height:190px; }
+    .report-chart-title { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:13px; font-weight:800; color:#1e293b; }
+    .report-chart-title small { color:#94a3b8; font-size:10px; font-weight:700; }
+    .report-donut-wrap { display:flex; align-items:center; justify-content:center; gap:18px; height:130px; }
+    .report-donut { width:112px; height:112px; border-radius:50%; background:conic-gradient(#087fbd 0 52%, #20b4cf 52% 76%, #7dd3fc 76% 90%, #dbeafe 90% 100%); position:relative; flex:0 0 112px; }
+    .report-donut::after { content:""; position:absolute; inset:27px; border-radius:50%; background:#fff; box-shadow:0 0 0 1px #edf2f7; }
+    .report-legend { display:flex; flex-direction:column; gap:6px; font-size:11px; color:#526074; }
+    .report-legend span { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+    .legend-dot { width:8px; height:8px; border-radius:50%; background:#087fbd; }
+    .legend-dot.teal { background:#20b4cf; }.legend-dot.sky { background:#7dd3fc; }.legend-dot.gray { background:#dbeafe; }
+    .report-area-chart { height:130px; display:flex; align-items:flex-end; gap:7px; padding:12px 4px 2px; border-bottom:1px solid #dbe4ec; background:linear-gradient(180deg,rgba(14,165,233,.05),transparent); }
+    .report-area-chart i { display:block; flex:1; min-width:8px; border-radius:5px 5px 0 0; background:linear-gradient(180deg,#35b9dd,#0b83bd); opacity:.9; }
+    .report-area-chart i:nth-child(1){height:28%}.report-area-chart i:nth-child(2){height:44%}.report-area-chart i:nth-child(3){height:36%}.report-area-chart i:nth-child(4){height:58%}.report-area-chart i:nth-child(5){height:48%}.report-area-chart i:nth-child(6){height:72%}.report-area-chart i:nth-child(7){height:62%}.report-area-chart i:nth-child(8){height:87%}.report-area-chart i:nth-child(9){height:53%}.report-area-chart i:nth-child(10){height:68%}.report-area-chart i:nth-child(11){height:42%}.report-area-chart i:nth-child(12){height:31%}
+    .report-bars { display:flex; flex-direction:column; gap:13px; padding-top:8px; }
+    .report-bar-line { display:grid; grid-template-columns:82px 1fr 35px; gap:8px; align-items:center; font-size:11px; color:#526074; }
+    .report-bar-track { height:9px; border-radius:999px; background:#edf2f7; overflow:hidden; }.report-bar-fill { height:100%; border-radius:999px; background:#0785ad; }.report-bar-fill.green { background:#18a98b; }.report-bar-fill.amber { background:#f59e0b; }
+    .report-bar-value { text-align:right; font-weight:800; color:#1e293b; }
+    .report-diff-card { border:1px solid #fed7aa; border-radius:12px; background:#fffaf5; padding:13px 15px; }
+    .report-diff-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .report-diff-title { font-size:13px; font-weight:800; color:#9a3412; }
+    .report-diff-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:8px; }
+    .report-diff-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid #fdba74; border-radius:9px; background:#fff; }
+    .report-diff-location { font-family:var(--mono); font-size:13px; font-weight:800; color:#1e293b; }
+    .report-diff-detail { margin-top:3px; font-size:11px; color:#9a3412; }
+    .report-diff-empty { padding:10px; border:1px dashed #86efac; border-radius:9px; background:#f0fdf4; color:#166534; font-size:12px; }
+    .detail-close-location { width:100%; margin-top:2px; }
+    /* El flujo de escaneo permanece disponible para lectores configurados, pero el bloque visual se oculta. */
+    .scanner-box { display:none !important; }
+    @media (max-width: 900px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-kpis .kpi:nth-child(2) { border-right:0; } .report-kpis .kpi:nth-child(-n+2) { border-bottom:1px solid #e4e9ef; } .report-chart-grid { grid-template-columns:1fr 1fr; } .report-chart-card:last-child { grid-column:1/-1; } }
+    @media (max-width: 600px) { .report-kpis { grid-template-columns:1fr 1fr; } .report-chart-grid { grid-template-columns:1fr; } .report-chart-card:last-child { grid-column:auto; } }
+    .module-aux .aux-inline {
+      width: 100%; max-width: 480px; min-width: 0; margin-bottom: 14px;
+      border-color: #ddd6fe; background: #faf8ff;
+    }
+    .module-aux .aux-inline input { min-width: 0; }
+    .aux-filter-inline { display:flex; align-items:center; gap:9px; width:100%; max-width:480px; margin-bottom:14px; padding:8px 12px; border:1px solid #ddd6fe; border-radius:var(--radius-sm); background:#faf8ff; }
+    .aux-filter-inline label { font-size:12px; font-weight:700; color:#6d28d9; white-space:nowrap; }
+    .aux-filter-inline select { border-color:#c4b5fd; padding:7px 9px; }
+    .location-picker-label { margin: 6px 0 8px; font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .035em; }
+
+    .loc-search-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .loc-search-row input { flex: 1; min-width: 240px; }
+
+    .locations-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 12px; }
+    .loc-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px; cursor: pointer; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .loc-card:hover { border-color: var(--primary); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+    .loc-card.done { border-color: #6ee7b7; background: #fcfffd; }
+    .loc-card.closed-warn { border-color: #fdba74; background: #fffaf5; }
+    .loc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .loc-name { font-size: 16px; font-weight: 800; font-family: var(--mono); }
+    .loc-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); gap: 6px; flex-wrap: wrap; }
+    .progress-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
+    .progress-fill.done { background: var(--success); }
+
+    /* Tags */
+    .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .tag-blue { background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+    .tag-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid #99f6e4; }
+    .tag-green { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+    .tag-amber { background: var(--warning-soft); color: var(--warning); border: 1px solid #fde68a; }
+    .tag-red { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .tag-gray { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+    /* Audit view */
+    .audit-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .audit-title-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .loc-chip-big { font-family: var(--mono); font-size: 18px; font-weight: 800; padding: 4px 12px; border-radius: 8px; background: #0f172a; color: #fff; }
+    .prog-chip-big { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+
+    .scanner-box {
+      background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
+      transition: background 0.18s, border-color 0.18s;
+    }
+    .scanner-box.serial-mode { border-color: var(--teal); background: #f6fffe; box-shadow: 0 4px 16px rgba(15, 118, 110, 0.1); }
+    .scanner-box.flash-ok { background: #dcfce7 !important; border-color: #16a34a !important; }
+    .scanner-box.flash-warn { background: #fef3c7 !important; border-color: #d97706 !important; }
+    .scanner-box.flash-err { background: #fee2e2 !important; border-color: #dc2626 !important; }
+
+    .scanner-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+    .scanner-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.03em; }
+    .scanner-box.serial-mode .scanner-label { color: var(--teal); }
+    .scanner-input-row { display: flex; gap: 8px; align-items: stretch; }
+    .scanner-input-row input { font-family: var(--mono); font-size: 17px; font-weight: 700; padding: 12px 14px; border-width: 1.5px; flex: 1; }
+    .scanner-hint { margin-top: 7px; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .audit-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .audit-grid { grid-template-columns: 1fr; } }
+
+    .filter-bar {
+      display: flex; align-items: center; gap: 6px; padding: 10px 12px;
+      border-bottom: 1px solid var(--border); flex-wrap: wrap;
+      background: var(--surface-alt); border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .chip-filter {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #fff; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer;
+    }
+    .chip-filter.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .search-inline { margin-left: auto; min-width: 170px; max-width: 240px; }
+    .search-inline input { padding: 6px 10px; font-size: 12px; }
+
+    .items-list { max-height: 640px; overflow-y: auto; }
+    .item-row {
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px;
+      align-items: center; cursor: pointer; transition: background 0.12s;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: #f8fafc; }
+    .item-row.selected { background: #eff6ff; box-shadow: inset 4px 0 0 var(--primary); }
+    .item-row.counted { background: #fcfffd; }
+    .item-row.selected.counted { background: #ecfdf5; box-shadow: inset 4px 0 0 var(--success); }
+
+    .item-ref-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .item-ref { font-family: var(--mono); font-size: 14px; font-weight: 800; }
+    .item-desc { margin-top: 2px; font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-sub { margin-top: 3px; font-size: 11px; color: #64748b; font-family: var(--mono); }
+    .item-qty-box { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .qty-ratio { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .panel-sticky { position: sticky; top: 72px; }
+    .detail-empty { text-align: center; padding: 48px 24px; color: var(--text-muted); }
+    .detail-head { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface-alt); border-radius: var(--radius) var(--radius) 0 0; }
+    .detail-ref { font-family: var(--mono); font-size: 18px; font-weight: 800; }
+    .detail-desc { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+    .detail-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .stat-mini { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; text-align: center; }
+    .stat-mini .lbl { font-size: 10px; text-transform: uppercase; font-weight: 700; color: var(--text-muted); }
+    .stat-mini .val { font-size: 19px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .val.pos { color: var(--primary); }
+    .val.neg { color: var(--danger); }
+    .val.zero { color: var(--success); }
+
+    .detail-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .mode-switch {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: 1px solid var(--border); font-size: 12px;
+    }
+    .toggle { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; border-radius: 999px; transition: 0.18s; }
+    .slider:before { content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.18s; }
+    .toggle input:checked + .slider { background: var(--teal); }
+    .toggle input:checked + .slider:before { transform: translateX(18px); }
+
+    .qty-stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; }
+    .qty-stepper button { height: 48px; font-size: 22px; font-weight: 700; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-alt); cursor: pointer; }
+    .qty-stepper button:hover { background: #e2e8f0; }
+    .qty-stepper input { height: 48px; text-align: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .serial-panel { border: 1.5px solid #99f6e4; background: var(--teal-soft); border-radius: var(--radius-sm); padding: 12px; }
+    .serial-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .serial-panel-head strong { color: var(--teal); font-size: 13px; }
+    .serial-input-row { display: flex; gap: 6px; margin-bottom: 8px; }
+    .serial-input-row input { font-family: var(--mono); font-weight: 700; border-color: #5eead4; font-size: 14px; }
+    .camera-serial-box { margin:8px 0; padding:9px; border:1px solid #5eead4; border-radius:8px; background:#ecfeff; }
+    .camera-serial-box video { display:block; width:100%; max-height:190px; object-fit:cover; border-radius:7px; background:#0f172a; }
+    .camera-serial-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; font-size:11px; color:var(--teal); }
+
+    .expected-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 92px; overflow-y: auto; padding: 6px; background: #fff; border: 1px dashed #99f6e4; border-radius: 6px; margin-bottom: 8px; }
+    .exp-chip { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .exp-chip.ok { background: #dcfce7; color: #065f46; border-color: #6ee7b7; }
+
+    .serial-list { max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid #ccfbf1; border-radius: var(--radius-sm); }
+    .serial-list, .expected-chips { user-select: none; }
+    #btnPasteSerials { display: none !important; }
+    .serial-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid #f0fdfa; font-family: var(--mono); font-size: 12px; }
+    .serial-item:last-child { border-bottom: none; }
+    .serial-item.mismatch { background: #fef2f2; }
+    .serial-idx { font-size: 11px; color: var(--text-muted); min-width: 24px; }
+    .serial-sub { font-family: var(--font); font-size: 10px; color: var(--danger); margin-top: 1px; }
+    .serial-del { border: none; background: transparent; color: #ef4444; font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+    .serial-del:hover { background: var(--danger-soft); }
+    .serial-empty { padding: 14px; text-align: center; color: var(--text-muted); font-size: 12px; }
+    .detail-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+
+    .close-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 600px) { .close-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .close-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; background: var(--surface-alt); }
+    .close-box .n { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .close-box .t { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+    .close-box.ok { background: var(--success-soft); border-color: #a7f3d0; color: var(--success); }
+    .close-box.bad { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+    .close-box.warn { background: var(--warning-soft); border-color: #fde68a; color: var(--warning); }
+
+    /* Modals */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 100; display: grid; place-items: center; padding: 16px; }
+    .modal { width: 100%; max-width: 600px; max-height: 92vh; background: var(--surface); border-radius: 14px; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; overflow: hidden; }
+    .modal.modal-lg { max-width: 920px; }
+    .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface-alt); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+    .field small { color: var(--text-muted); font-size: 11px; display: block; margin-top: 4px; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--text-muted); position: sticky; top: 0; }
+    tr:last-child td { border-bottom: none; }
+
+    .toast-wrap { position: fixed; bottom: 18px; right: 18px; z-index: 150; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+    .toast { padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25); animation: slideIn 0.18s ease-out; }
+    .toast.ok { background: #065f46; border-left: 4px solid #34d399; }
+    .toast.warn { background: #92400e; border-left: 4px solid #fbbf24; }
+    .toast.err { background: #991b1b; border-left: 4px solid #f87171; }
+    .toast.info { background: #1e3a8a; border-left: 4px solid #60a5fa; }
+    @keyframes slideIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="btnHome" title="Volver a selección de día y ubicaciones">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+            <line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/>
+            <line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Inventario Cíclico</div>
+          <div class="brand-sub" id="subtitleSheet">Programación por Día → ciclico</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="pill-status" id="btnStatus" title="Configurar conexión a Google Sheets">
+          <span class="dot warn" id="statusDot"></span>
+          <span id="statusText">Sin conectar</span>
+        </button>
+        <button class="btn-top" id="btnReload" title="Recargar programación desde pestaña inventario">↻ Actualizar</button>
+        <button class="btn-top accent" id="btnHistory">Historial <span class="badge-count hidden" id="pendingBadge">0</span></button>
+        <button class="btn-top" id="btnSound">🔊 Sonido</button>
+        <button class="btn-top" id="btnConfig">⚙ Ajustes</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="banner hidden" id="demoBanner">
+      <div>
+        <strong>Modo demostración activo:</strong> Ejemplo con programación por día (columna A), seriales reales y <code>SIN SERIAL</code>. Conecta tu Apps Script para usar tu hoja real.
+      </div>
+      <button class="btn btn-sm btn-primary" id="btnBannerConnect">Conectar Google Sheets</button>
+    </div>
+
+    <!-- VISTA 1: INICIO ORGANIZADO EN TRES MÓDULOS -->
+    <section id="viewLocations">
+      <div class="module-shell">
+        <nav class="module-menu" aria-label="Módulos principales">
+          <div class="module-menu-title"><span>MENÚ PRINCIPAL</span><span>⌄</span></div>
+          <button type="button" class="module-menu-item" data-module="moduleProgramBody" aria-controls="moduleProgramBody"><span class="menu-icon">▦</span><span>Programación y Reporte</span><span class="menu-count" id="menuProgramCount">—</span></button>
+          <button type="button" class="module-menu-item" data-module="moduleAuxBody" aria-controls="moduleAuxBody"><span class="menu-icon">♙</span><span>Auxiliar</span><span class="menu-count" id="menuAuxCount">—</span></button>
+          <div class="module-menu-foot">Elige un módulo para continuar. Tus cambios se guardan automáticamente.</div>
+        </nav>
+        <div class="home-modules">
+        <section class="home-module module-program" aria-labelledby="moduleProgramTitle">
+          <div class="module-heading module-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="moduleProgramBody">
+            <span class="module-index">1</span>
+            <div>
+              <h2 id="moduleProgramTitle">Programación de inventario por día</h2>
+              <p>Selecciona el día de trabajo de la columna A de la pestaña inventario.</p>
+            </div>
+            <span class="module-chevron" aria-hidden="true">⌄</span>
+          </div>
+          <div class="module-body" id="moduleProgramBody">
+            <div class="day-bar">
+              <div class="day-bar-head">
+                <span class="day-bar-title">📅 Día / Programación a contar</span>
+                <span id="dayInfoText" style="font-size:12px; color:var(--text-muted);"></span>
+              </div>
+              <div class="day-chips" id="dayChips"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="home-module module-report" aria-labelledby="moduleReportTitle">
+          <div class="module-heading module-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="moduleReportBody">
+            <span class="module-index">2</span>
+            <div>
+              <h2 id="moduleReportTitle">Reporte del día</h2>
+              <p>Resumen de ubicaciones, referencias, avance y registros pendientes de envío.</p>
+            </div>
+            <span class="module-chevron" aria-hidden="true">⌄</span>
+          </div>
+          <div class="module-body" id="moduleReportBody">
+            <div class="report-dashboard">
+              <div class="kpi-grid report-kpis">
+                <div class="kpi"><div class="report-kpi-icon">⌖</div><div class="kpi-label">Ubicaciones</div><div class="kpi-val tabular" id="kpiUbicaciones">0</div><div class="kpi-sub" id="kpiUbicDone">0 cerradas</div></div>
+                <div class="kpi"><div class="report-kpi-icon">▤</div><div class="kpi-label">Referencias</div><div class="kpi-val tabular" id="kpiRefs">0</div><div class="kpi-sub" id="kpiSerialRefs">0 con serial · 0 sin serial</div></div>
+                <div class="kpi"><div class="report-kpi-icon">◔</div><div class="kpi-label">Avance del día</div><div class="kpi-val tabular" id="kpiAvance">0%</div><div class="kpi-sub" id="kpiContadas">0 contadas</div></div>
+                <div class="kpi"><div class="report-kpi-icon">↥</div><div class="kpi-label">Pendientes de envío</div><div class="kpi-val tabular" id="kpiPendientesEnvio">0</div><div class="kpi-sub">En hoja ciclico</div></div>
+              </div>
+              <div class="report-chart-grid">
+                <article class="report-chart-card"><div class="report-chart-title"><span>Distribución del conteo</span><small>REFERENCIAS</small></div><div class="report-donut-wrap"><div class="report-donut" id="reportDonut"></div><div class="report-legend"><span><i class="legend-dot"></i>Contadas <strong id="reportLegendCounted">0</strong></span><span><i class="legend-dot teal"></i>Con serial <strong id="reportLegendSerial">0</strong></span><span><i class="legend-dot sky"></i>Pendientes <strong id="reportLegendPending">0</strong></span><span><i class="legend-dot gray"></i>Sin serial <strong id="reportLegendNoSerial">0</strong></span></div></div></article>
+                <article class="report-chart-card"><div class="report-chart-title"><span>Avance por jornada</span><small>PROGRESO</small></div><div class="report-area-chart" aria-label="Gráfico de avance por jornada"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:10px;margin-top:6px;"><span>Inicio</span><span>Hoy</span></div></article>
+                <article class="report-chart-card"><div class="report-chart-title"><span>Estado operativo</span><small>UBICACIONES</small></div><div class="report-bars"><div class="report-bar-line"><span>Cerradas</span><div class="report-bar-track"><div class="report-bar-fill green" id="reportClosedBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportClosedPct">0%</strong></div><div class="report-bar-line"><span>En curso</span><div class="report-bar-track"><div class="report-bar-fill" id="reportProgressBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportProgressPct">0%</strong></div><div class="report-bar-line"><span>Pendientes</span><div class="report-bar-track"><div class="report-bar-fill amber" id="reportPendingBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportPendingPct">0%</strong></div></div></article>
+              </div>
+              <article class="report-diff-card"><div class="report-diff-head"><span class="report-diff-title">⚠ Ubicaciones con diferencias</span><span class="tag tag-amber" id="reportDiffCount">0 ubicaciones</span></div><div class="report-diff-list" id="reportDiffList"><div class="report-diff-empty">No hay diferencias detectadas en este día.</div></div></article>
+            </div>
+          </div>
+        </section>
+
+        <section class="home-module module-aux" aria-labelledby="moduleAuxTitle">
+          <div class="module-heading module-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="moduleAuxBody">
+            <span class="module-index">3</span>
+            <div>
+              <h2 id="moduleAuxTitle">Auxiliar</h2>
+              <p>Escribe quién realizará el conteo y luego elige la ubicación que va a contar.</p>
+            </div>
+            <span class="module-chevron" aria-hidden="true">⌄</span>
+          </div>
+          <div class="module-body" id="moduleAuxBody">
+            <div class="aux-inline">
+              <label for="inputAuxTop">Auxiliar:</label>
+              <input type="text" id="inputAuxTop" placeholder="Escribe tu nombre completo..." autocomplete="name" />
+            </div>
+            <div class="aux-filter-inline">
+              <label for="selectProgramacionAux">Día de programación:</label>
+              <select id="selectProgramacionAux" aria-label="Filtrar por día de programación"></select>
+            </div>
+            <div style="font-size:11px; color:#6d28d9; margin:-7px 0 12px;">Puedes elegir un día anterior para terminar ubicaciones pendientes.</div>
+            <div class="location-picker-label">Selecciona la ubicación que vas a contar</div>
+            <div class="loc-search-row">
+              <input type="text" id="inputLocSearch" placeholder="🔍 Buscar o escanear ubicación (Enter para entrar directo)..." autocomplete="off" />
+              <button class="btn" id="btnOpenAllLocations">Ver todas las referencias del día</button>
+              <button class="btn btn-teal" id="btnExportCsvTop">⬇ Exportar CSV</button>
+            </div>
+            <div class="locations-grid" id="locationsGrid"></div>
+          </div>
+        </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: MÓDULO DE RECONOCIMIENTO Y CONTEO -->
+    <section id="viewAudit" class="hidden">
+      <div class="audit-header">
+        <div class="audit-title-group">
+          <button class="btn btn-sm" id="btnBackLocations">← Día y Ubicaciones</button>
+          <span class="prog-chip-big" id="activeProgChip">📅 Hoy</span>
+          <span class="loc-chip-big" id="activeLocTitle">A-01-01</span>
+          <span class="tag tag-blue tabular" id="activeLocProgress">0 / 0 contadas</span>
+          <span class="tag tag-green hidden" id="activeLocClosedTag">CERRADA</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnAddUnexpected">+ Producto no listado</button>
+          <button class="btn btn-sm btn-teal" id="btnSyncNow">☁ Sincronizar</button>
+        </div>
+      </div>
+
+      <!-- BARRA PRINCIPAL DE ESCANEO -->
+      <div class="scanner-box" id="scannerBox">
+        <div class="scanner-top">
+          <div class="scanner-label hidden" id="scannerModeLabel" aria-hidden="true"></div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="tag tag-gray" id="scannerTargetTag">Modo: Reconocimiento</span>
+            <button class="btn btn-sm" id="btnRefocus">🎯 Enfocar lector</button>
+          </div>
+        </div>
+        <div class="scanner-input-row">
+          <input type="text" id="mainScanInput" placeholder="Escanea el código de barras, QR o serial del producto..." autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button class="btn btn-primary btn-lg" id="btnMainScan">Leer</button>
+        </div>
+        <div class="scanner-hint">
+          <span>Si escaneas un serial listado en pestaña inventario, abre su referencia automáticamente. Si no coincide, igual lo registra como <strong>NO COINCIDE</strong>.</span>
+          <span id="lastScanLabel" class="mono"></span>
+        </div>
+      </div>
+
+      <div class="audit-grid">
+        <div class="card">
+          <div class="filter-bar">
+            <button class="chip-filter active" data-filter="all">Todas</button>
+            <button class="chip-filter" data-filter="pending">Pendientes</button>
+            <button class="chip-filter" data-filter="counted">Contadas</button>
+            <button class="chip-filter" data-filter="diff">Novedad / Dif.</button>
+            <button class="chip-filter" data-filter="serial">Con serial</button>
+            <button class="chip-filter" data-filter="sinserial">Sin serial</button>
+            <div class="search-inline">
+              <input type="text" id="inputItemFilter" placeholder="Filtrar ref o serial..." />
+            </div>
+          </div>
+          <div class="items-list" id="itemsList"></div>
+        </div>
+
+        <div class="card panel-sticky" id="detailPanel">
+          <div class="detail-empty" id="detailEmpty">
+            <div style="font-size:34px; margin-bottom:8px;">📦</div>
+            <strong>Selecciona o escanea un producto</strong>
+            <p style="margin:6px 0 0; font-size:13px;">Dispara la pistola de barras/QR arriba o haz clic en cualquier referencia de la lista.</p>
+          </div>
+
+          <div id="detailContent" class="hidden">
+            <div class="detail-head">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div>
+                  <div class="detail-ref" id="detRef">REF-001</div>
+                  <div class="detail-desc" id="detDesc">Descripción</div>
+                </div>
+                <span class="tag tag-gray" id="detStatusTag">Pendiente</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                <span class="tag tag-gray mono" id="detBarcode">EAN: —</span>
+                <span class="tag tag-gray" id="detUnidad">UND</span>
+                <span class="tag tag-gray hidden" id="detLote">Lote: —</span>
+                <span class="tag tag-teal hidden" id="detSerialReqTag">1 und por serial</span>
+                <span class="tag tag-blue hidden" id="detSinSerialTag">SIN SERIAL · Por unidades</span>
+              </div>
+              <div class="detail-stats">
+                <div class="stat-mini"><div class="lbl">Unid. Sistema</div><div class="val" id="detSysQty">—</div></div>
+                <div class="stat-mini"><div class="lbl">Unid. Contadas</div><div class="val" id="detCountQty">0</div></div>
+                <div class="stat-mini"><div class="lbl">Diferencia</div><div class="val" id="detDiff">—</div></div>
+              </div>
+            </div>
+
+            <div class="detail-body">
+              <div class="mode-switch">
+                <div>
+                  <strong>¿Esta referencia tiene serial?</strong>
+                  <div style="color:var(--text-muted); font-size:11px;">Con serial = <strong>1 unidad por serial</strong>. Sin serial = conteo libre de unidades.</div>
+                </div>
+                <label class="toggle"><input type="checkbox" id="toggleSerialMode" /><span class="slider"></span></label>
+              </div>
+
+              <div id="nonSerialBox">
+                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">
+                  Unidades físicas contadas (material SIN SERIAL)
+                </label>
+                <div class="qty-stepper">
+                  <button type="button" id="btnQtyMinus">−</button>
+                  <input type="number" id="inputManualQty" min="0" step="1" value="0" />
+                  <button type="button" id="btnQtyPlus">+</button>
+                </div>
+              </div>
+
+              <div id="serialBox" class="serial-panel hidden">
+                <div class="serial-panel-head">
+                  <strong>📷 Seriales (1 unidad c/u)</strong>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <span class="tag tag-green tabular" id="serialMatchBadge">0 OK</span>
+                    <span class="tag tag-red tabular hidden" id="serialMismatchBadge">0 no coincide</span>
+                  </div>
+                </div>
+
+                <div id="expectedWrap" class="hidden">
+                  <div style="font-size:11px; font-weight:700; color:var(--teal); margin-bottom:4px;" id="expectedTitle">Seriales en pestaña inventario (0 / 0):</div>
+                  <div class="expected-chips" id="expectedChips"></div>
+                </div>
+
+                <div class="serial-input-row">
+                  <input type="text" id="serialScanInput" placeholder="Escanea el serial con pistola QR/barras..." autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                  <button type="button" class="btn btn-teal btn-sm" id="btnAddSerial">Agregar</button>
+                  <button type="button" class="btn btn-sm" id="btnCameraSerial">📷 Cámara</button>
+                </div>
+                <div style="font-size:11px; color:var(--teal); margin:-2px 0 8px;">Escanea el serial o escríbelo manualmente si el lector falla. No se permite pegar.</div>
+                <div id="cameraSerialBox" class="camera-serial-box hidden">
+                  <video id="serialCameraVideo" autoplay playsinline muted></video>
+                  <div class="camera-serial-tools"><span>Apunta la cámara al código del serial.</span><button type="button" class="btn btn-sm" id="btnStopSerialCamera">Detener</button></div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+                  <button type="button" class="btn btn-sm" id="btnPasteSerials">📋 Pegar lista</button>
+                  <button type="button" class="btn btn-sm btn-danger-outline" id="btnClearSerials">Limpiar</button>
+                </div>
+                <div class="serial-list" id="serialList"></div>
+              </div>
+
+              <div class="field">
+                <label for="inputObs">Observaciones de esta referencia (opcional)</label>
+                <textarea id="inputObs" rows="2" placeholder="Ej: Serial distinto al listado, caja abierta, daño físico..."></textarea>
+              </div>
+
+              <div class="detail-actions">
+                <button type="button" class="btn btn-success btn-lg" id="btnSaveItem">✓ Guardar en "ciclico"</button>
+                <button type="button" class="btn btn-lg" id="btnNextItem">Siguiente →</button>
+              </div>
+              <div id="detSavedInfo" style="font-size:11px; color:var(--text-muted); text-align:center;"></div>
+              <button type="button" class="btn btn-dark btn-lg detail-close-location" id="btnCloseLocation">✓ Cerrar ubicación</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: CERRAR UBICACIÓN -->
+  <div class="modal-backdrop hidden" id="modalCloseLoc">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>✓ Cerrar ubicación: <span class="mono" id="closeLocName">A-01-01</span> <span class="tag tag-blue" id="closeLocProg"></span></h3>
+        <button class="btn btn-sm" data-close="modalCloseLoc">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="close-kpis">
+          <div class="close-box ok"><div class="n" id="closeKpiOk">0</div><div class="t">Seriales OK</div></div>
+          <div class="close-box bad"><div class="n" id="closeKpiNoMatch">0</div><div class="t">No coinciden</div></div>
+          <div class="close-box warn"><div class="n" id="closeKpiMissing">0</div><div class="t">Faltantes</div></div>
+          <div class="close-box warn"><div class="n" id="closeKpiUnitDiff">0</div><div class="t">Dif. unidades</div></div>
+        </div>
+
+        <div id="closeAlertBox" class="banner hidden" style="margin-bottom:0;"></div>
+
+        <div id="closeDiscrepanciesWrap" class="hidden">
+          <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Detalle de novedades detectadas:</div>
+          <div class="table-wrap" style="max-height:220px;">
+            <table>
+              <thead><tr><th>Tipo</th><th>Referencia</th><th>Serial / Unidades</th><th>Detalle</th></tr></thead>
+              <tbody id="closeDiscTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <label for="inputCloseObs" id="labelCloseObs" style="margin:0;">Observación de cierre de ubicación</label>
+            <button type="button" class="btn btn-sm" id="btnAutoFillObs">Autocompletar detalle</button>
+          </div>
+          <textarea id="inputCloseObs" rows="3" placeholder="Explica por qué algún serial no coincide, faltó o hay diferencia de unidades..."></textarea>
+          <small>El reporte de cierre y esta observación se guardarán en la hoja "cierres CIE".</small>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close="modalCloseLoc">Cancelar</button>
+        <button class="btn btn-success" id="btnConfirmCloseLoc">Confirmar cierre y guardar reporte en "cierres CIE"</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN -->
+  <div class="modal-backdrop hidden" id="modalConfig">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>⚙ Configuración y conexión a Google Sheets</h3>
+        <button class="btn btn-sm" data-close="modalConfig">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="cfgAux">Nombre del auxiliar</label>
+          <input type="text" id="cfgAux" placeholder="Ej: Juan Pérez" />
+        </div>
+        <div class="field" id="cfgUrlGroup">
+          <label for="cfgApiUrl">URL de la Web App de Google Apps Script (<code>/exec</code>)</label>
+          <input type="url" id="cfgApiUrl" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+        </div>
+        <div class="mode-switch">
+          <div><strong>Normalizar seriales a MAYÚSCULAS</strong><div style="color:var(--text-muted); font-size:11px;">Evita diferencias de mayúsculas/minúsculas al validar.</div></div>
+          <label class="toggle"><input type="checkbox" id="cfgUpperSerial" checked /><span class="slider"></span></label>
+        </div>
+        <div class="mode-switch">
+          <div><strong>Auto-enfocar el lector de pistola</strong><div style="color:var(--text-muted); font-size:11px;">Devuelve el cursor al lector tras cada lectura o guardado.</div></div>
+          <label class="toggle"><input type="checkbox" id="cfgAutoFocus" checked /><span class="slider"></span></label>
+        </div>
+        <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted);">
+          Modo actual: <strong id="cfgModeLabel">—</strong>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-danger-outline" id="btnResetLocal">Borrar caché local</button>
+        <button class="btn" id="btnTestConn">Probar conexión</button>
+        <button class="btn btn-primary" id="btnSaveConfig">Guardar y conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORIAL -->
+  <div class="modal-backdrop hidden" id="modalHistory">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>📋 Registros capturados y cola de envío</h3>
+        <button class="btn btn-sm" data-close="modalHistory">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="font-size:13px; color:var(--text-muted);" id="historySummary">0 registros</div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm btn-teal" id="btnSyncModal">☁ Enviar pendientes</button>
+            <button class="btn btn-sm" id="btnExportCsvModal">⬇ Descargar CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:420px;">
+          <table>
+            <thead>
+              <tr><th>Envío</th><th>Fecha</th><th>Día / Prog.</th><th>Ubicación</th><th>Referencia</th><th>Seriales / Und.</th><th>Coincide</th><th>Dif.</th><th>Auxiliar</th></tr>
+            </thead>
+            <tbody id="historyTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot"><button class="btn" data-close="modalHistory">Cerrar</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRODUCTO NO LISTADO -->
+  <div class="modal-backdrop hidden" id="modalUnexpected">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>+ Registrar producto no listado en pestaña inventario</h3>
+        <button class="btn btn-sm" data-close="modalUnexpected">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label for="unexpRef">Referencia / Código</label><input type="text" id="unexpRef" placeholder="Escanea o escribe la referencia..." /></div>
+        <div class="field"><label for="unexpBarcode">Código de barras / QR (opcional)</label><input type="text" id="unexpBarcode" placeholder="Si es distinto a la referencia..." /></div>
+        <div class="field"><label for="unexpDesc">Descripción</label><input type="text" id="unexpDesc" placeholder="Ej: Producto hallado sin registro en pestaña inventario" /></div>
+        <div class="mode-switch">
+          <div><strong>¿Tiene serial?</strong><div style="color:var(--text-muted); font-size:11px;">Con serial = 1 und por serial. Sin serial = unidades.</div></div>
+          <label class="toggle"><input type="checkbox" id="unexpSerial" /><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close="modalUnexpected">Cancelar</button>
+        <button class="btn btn-primary" id="btnConfirmUnexpected">Agregar e iniciar conteo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PEGAR SERIALES -->
+  <div class="modal-backdrop hidden" id="modalPasteSerials">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>📋 Pegar varios seriales</h3>
+        <button class="btn btn-sm" data-close="modalPasteSerials">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="textareaBulkSerials">Un serial por línea (o separados por coma / punto y coma):</label>
+          <textarea id="textareaBulkSerials" rows="7" class="mono" placeholder="SN-001&#10;SN-002&#10;SN-003"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close="modalPasteSerials">Cancelar</button>
+        <button class="btn btn-teal" id="btnConfirmPasteSerials">Agregar seriales</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+  <script>
+(function () {
+  // Permite abrir la cámara aunque el navegador no lea códigos
+  if (!('BarcodeDetector' in window)) {
+    window.BarcodeDetector = class {
+      constructor() {
+        const s = document.querySelector('.camera-serial-tools span');
+        if (s) s.textContent = 'Este navegador no lee códigos automáticamente. Escribe el serial o usa la pistola.';
+      }
+      detect() { return Promise.resolve([]); }
+    };
+  }
+  
+
+  // Muestra el motivo real cuando la cámara falla
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return;
+  const original = md.getUserMedia.bind(md);
+  md.getUserMedia = function (opciones) {
+    return original(opciones).catch(err => {
+      const motivos = {
+        NotAllowedError: 'Permiso bloqueado. Actívalo en los ajustes del sitio y toca "Cámara".',
+        NotFoundError: 'No se encontró una cámara en este dispositivo.',
+        NotReadableError: 'La cámara está ocupada por otra aplicación.'
+      };
+      const aviso = document.createElement('div');
+      aviso.className = 'toast warn';
+      aviso.textContent = motivos[err.name] || 'Error de cámara: ' + err.name;
+      document.getElementById('toastWrap').appendChild(aviso);
+      setTimeout(() => aviso.remove(), 6000);
+      throw err;
+    });
+  };
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const $ = id => document.getElementById(id);
+  let lector = null, ultimo = '', visto = 0;
+
+  const capa = document.createElement('div');
+  capa.className = 'modal-backdrop hidden';
+  capa.innerHTML = '<div class="modal"><div class="modal-body"><div id="qrVista"></div>' +
+    '<button type="button" class="btn btn-dark btn-lg" id="qrCerrar">Cerrar cámara</button></div></div>';
+  document.body.appendChild(capa);
+
+  async function cerrar() {
+    const l = lector; lector = null;
+    capa.classList.add('hidden');
+    if (l) { try { await l.stop(); l.clear(); } catch (e) {} }
+  }
+
+  async function abrir(alLeer) {
+    if (lector) return;
+    if (!window.isSecureContext || !navigator.mediaDevices) return alert('Abre la app con un enlace https en Chrome o Safari.');
+    if (!window.Html5Qrcode) return alert('No cargó el lector. Revisa tu internet.');
+    capa.classList.remove('hidden');
+    ultimo = '';
+    lector = new Html5Qrcode('qrVista');
+    try {
+      await lector.start({ facingMode: 'environment' }, { fps: 10 }, texto => {
+        const repetido = texto === ultimo && Date.now() - visto < 2000;
+        ultimo = texto; visto = Date.now();
+        if (!repetido) alLeer(texto);
+      });
+    } catch (e) {
+      cerrar();
+      alert('No se pudo abrir la cámara. Revisa el permiso del sitio. ' + e);
+    }
+  }
+  $('qrCerrar').onclick = cerrar;
+
+  // Botón "Cámara" de los seriales
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#btnCameraSerial')) return;
+    e.stopPropagation();
+    abrir(texto => { $('serialScanInput').value = texto; $('btnAddSerial').click(); });
+  }, true);
+
+  // Botón nuevo para escanear la ubicación
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = '📷 Escanear ubicación';
+  b.onclick = () => abrir(texto => {
+    cerrar();
+    const campo = $('inputLocSearch');
+    campo.value = texto.trim();
+    campo.dispatchEvent(new Event('input'));
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  });
+  $('inputLocSearch').after(b);
+});
+</script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const APPS_SCRIPT_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwacCmenr_prvZH2o36H0_ti5kKvrc3azcRrgyknzyOW2y-J4p9snhCg85B2jOkF9JeGA/exec';
+
+      const STORAGE_KEYS = {
+        config: 'inv_ciclico_cfg_v5',
+        queue: 'inv_ciclico_queue_v5',
+        drafts: 'inv_ciclico_drafts_v5',
+        closed: 'inv_ciclico_closed_v5'
+      };
+
+      const DEMO_ITEMS = [
+        { filaOrigen: 2, programacion: 'LUNES', ubicacion: 'A-01-01', referencia: 'RTR-AX3000', codigoBarras: '7701001000011', descripcion: 'Router Wi-Fi 6 Dual Band AX3000', requiereSerial: true, tieneListaSeriales: true, serialesEsperados: ['SN-RTR-001', 'SN-RTR-002', 'SN-RTR-003'], cantidadSistema: 3, tieneCantidadSistema: true, unidad: 'UND', lote: '', observaciones: '' },
+        { filaOrigen: 5, programacion: 'LUNES', ubicacion: 'A-01-01', referencia: 'CAB-UTP-3M', codigoBarras: '7701001000028', descripcion: 'Cable Patch Cord Cat6 3m', requiereSerial: false, tieneListaSeriales: false, serialesEsperados: [], cantidadSistema: 25, tieneCantidadSistema: true, unidad: 'UND', lote: 'L2409', observaciones: '' },
+        { filaOrigen: 6, programacion: 'MARTES', ubicacion: 'A-01-02', referencia: 'ONT-GPON-2', codigoBarras: '7701001000035', descripcion: 'Terminal Óptico GPON', requiereSerial: true, tieneListaSeriales: true, serialesEsperados: ['SN-ONT-101', 'SN-ONT-102'], cantidadSistema: 2, tieneCantidadSistema: true, unidad: 'UND', lote: '', observaciones: '' },
+        { filaOrigen: 8, programacion: 'MARTES', ubicacion: 'A-01-02', referencia: 'CON-RJ45-100', codigoBarras: '7701001000059', descripcion: 'Conectores RJ45 Cat6 x100', requiereSerial: false, tieneListaSeriales: false, serialesEsperados: [], cantidadSistema: 10, tieneCantidadSistema: true, unidad: 'BOL', lote: '', observaciones: '' }
+      ];
+
+      const state = {
+        inAppsScript: (typeof google !== 'undefined' && google.script && google.script.run),
+        isDemo: false,
+        connected: false,
+        soundEnabled: true,
+        hoyIso: '',
+        config: { auxiliar: '', apiUrl: APPS_SCRIPT_URL_DEFAULT, upperSerial: true, autoFocus: true },
+        items: [],
+        serialesOrigenMapa: {},
+        serialesSheet: {},
+        conteosPrevios: {},
+        ubicacionesCerradas: {},
+        queue: [],
+        drafts: {},
+        selectedProg: '__ALL__', // día seleccionado para Programación y Reporte
+        selectedAuxProg: null, // filtro independiente usado por Auxiliar
+        activeLocation: null,
+        activeProgForLoc: null,
+        selectedKey: null,
+        cameraStream: null,
+        cameraFrame: null,
+        lastCameraCode: '',
+        lastCameraAt: 0,
+        filterStatus: 'all',
+        filterText: '',
+        syncing: false,
+        lastCloseReport: null
+      };
+
+      function $(id) { return document.getElementById(id); }
+      function norm(v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+      function cleanCode(v) { return String(v || '').replace(/[\r\n\t\u0000-\u001f]+/g, '').trim(); }
+      function itemKeyOf(item) { return norm(item.programacion || 'SIN PROGRAMACIÓN') + '||' + norm(item.ubicacion) + '||' + norm(item.referencia); }
+      function closeKeyOf(prog, loc) { return norm(prog || 'SIN PROGRAMACIÓN') + '||' + norm(loc); }
+      function nowIsoLocal() {
+        const d = new Date(), p = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+      }
+      function escHtml(s) {
+        return String(s === null || s === undefined ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function esHoy(progStr) {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const iso = state.hoyIso || (d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()));
+        const parts = iso.split('-');
+        const dmy = parts.length === 3 ? (parts[2] + '/' + parts[1] + '/' + parts[0]) : '';
+        const dmyShort = parts.length === 3 ? (Number(parts[2]) + '/' + Number(parts[1]) + '/' + parts[0]) : '';
+        const dias = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+        const hoyDia = dias[d.getDay()];
+        const np = norm(progStr);
+        return np === iso || np === dmy || np === dmyShort || np === hoyDia || np.includes(iso) || (dmy && np.includes(dmy));
+      }
+
+      function compararProgramaciones(a, b) {
+        const ordenDias = { lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6, domingo: 7 };
+        const na = norm(a), nb = norm(b);
+        if (na === 'sin programacion') return 1;
+        if (nb === 'sin programacion') return -1;
+        if (ordenDias[na] && ordenDias[nb]) return ordenDias[na] - ordenDias[nb];
+        return String(a).localeCompare(String(b), 'es', { numeric: true });
+      }
+
+      function parsearCodigo(rawInput) {
+        const raw = cleanCode(rawInput);
+        if (!raw) return { raw: '', codigo: '', serial: '' };
+        if (raw.startsWith('{') && raw.endsWith('}')) {
+          try {
+            const obj = JSON.parse(raw);
+            const codigo = cleanCode(obj.ref || obj.referencia || obj.sku || obj.codigo || obj.barcode || obj.ean || '');
+            const serial = cleanCode(obj.serial || obj.sn || obj.serie || obj.imei || obj.mac || '');
+            if (codigo || serial) return { raw, codigo: codigo || raw, serial };
+          } catch (e) {}
+        }
+        const gs1Ref = raw.match(/\(01\)(\d{8,14})/), gs1Sn = raw.match(/\(21\)([^\(\s]+)/);
+        if (gs1Ref || gs1Sn) return { raw, codigo: gs1Ref ? gs1Ref[1] : raw, serial: gs1Sn ? gs1Sn[1] : '' };
+        if (raw.includes('|') || raw.includes(';')) {
+          const parts = raw.split(raw.includes('|') ? '|' : ';').map(cleanCode).filter(Boolean);
+          if (parts.length >= 2) return { raw, codigo: parts[0], serial: parts[1] };
+        }
+        return { raw, codigo: raw, serial: '' };
+      }
+
+      let audioCtx = null;
+      function beep(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const now = audioCtx.currentTime;
+          const play = (f, s, d, w) => {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = w || 'sine'; o.frequency.setValueAtTime(f, s);
+            g.gain.setValueAtTime(0.14, s); g.gain.exponentialRampToValueAtTime(0.001, s + d);
+            o.connect(g); g.connect(audioCtx.destination); o.start(s); o.stop(s + d);
+          };
+          if (type === 'ok') { play(880, now, 0.09); play(1174, now + 0.07, 0.11); }
+          else if (type === 'save') { play(659, now, 0.08, 'triangle'); play(880, now + 0.08, 0.08, 'triangle'); play(1318, now + 0.16, 0.16, 'triangle'); }
+          else if (type === 'warn') { play(440, now, 0.12, 'square'); play(350, now + 0.14, 0.18, 'square'); }
+          else if (type === 'err') { play(220, now, 0.28, 'sawtooth'); }
+        } catch (e) {}
+      }
+
+      function toast(msg, kind) {
+        const el = document.createElement('div');
+        el.className = 'toast ' + (kind || 'info');
+        el.textContent = msg;
+        $('toastWrap').appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, 3600);
+      }
+      function flashScanner(kind) {
+        const box = $('scannerBox');
+        box.classList.remove('flash-ok', 'flash-warn', 'flash-err');
+        void box.offsetWidth; box.classList.add('flash-' + kind);
+        setTimeout(() => box.classList.remove('flash-' + kind), 380);
+      }
+
+      async function startSerialCamera() {
+        if (state.cameraStream) return;
+        const box = $('cameraSerialBox'), video = $('serialCameraVideo');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof BarcodeDetector === 'undefined') {
+          toast('Este navegador no permite lectura automática por cámara. Puedes escribir el serial manualmente.', 'warn');
+          return;
+        }
+        try {
+          const detector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'data_matrix'] });
+          state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+          video.srcObject = state.cameraStream; box.classList.remove('hidden');
+          const scan = async () => {
+            if (!state.cameraStream) return;
+            try {
+              if (video.readyState >= 2) {
+                const hits = await detector.detect(video);
+                const code = hits && hits[0] && cleanCode(hits[0].rawValue);
+                if (code && (code !== state.lastCameraCode || Date.now() - state.lastCameraAt > 1400)) {
+                  state.lastCameraCode = code; state.lastCameraAt = Date.now();
+                  addSerialToActive(code);
+                }
+              }
+            } catch (_) {}
+            state.cameraFrame = requestAnimationFrame(scan);
+          };
+          state.cameraFrame = requestAnimationFrame(scan);
+          toast('Cámara activada. Apunta al serial.', 'ok');
+        } catch (err) {
+          stopSerialCamera();
+          toast('No se pudo activar la cámara. Revisa el permiso del navegador.', 'warn');
+        }
+      }
+      function stopSerialCamera() {
+        if (state.cameraFrame) cancelAnimationFrame(state.cameraFrame);
+        state.cameraFrame = null;
+        if (state.cameraStream) state.cameraStream.getTracks().forEach(track => track.stop());
+        state.cameraStream = null;
+        const video = $('serialCameraVideo'); if (video) video.srcObject = null;
+        if ($('cameraSerialBox')) $('cameraSerialBox').classList.add('hidden');
+      }
+
+      function evaluarSerialItem(item, serialStr) {
+        const snUpper = cleanCode(serialStr).toUpperCase();
+        const esperados = Array.isArray(item.serialesEsperados) ? item.serialesEsperados : [];
+        if (!item.tieneListaSeriales || esperados.length === 0) {
+          return { coincide: 'SIN LISTADO SERIAL', detalle: 'Sin lista previa de seriales en pestaña inventario' };
+        }
+        if (esperados.some(s => String(s).toUpperCase() === snUpper)) {
+          return { coincide: 'COINCIDE', detalle: 'OK: coincide con listado de ' + item.ubicacion };
+        }
+        const otros = state.serialesOrigenMapa[snUpper] || [];
+        if (otros.length > 0) {
+          return { coincide: 'NO COINCIDE', detalle: 'Listado en: ' + otros.map(o => o.programacion + ' / ' + o.ubicacion + ' (' + o.referencia + ')').join(', ') };
+        }
+        return { coincide: 'NO COINCIDE', detalle: 'No existe en el listado de pestaña inventario' };
+      }
+
+      function loadLocal() {
+        try {
+          const cfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || 'null');
+          if (cfg) Object.assign(state.config, cfg);
+          if (!state.config.apiUrl && APPS_SCRIPT_URL_DEFAULT) state.config.apiUrl = APPS_SCRIPT_URL_DEFAULT;
+        } catch (e) {}
+        try { state.queue = JSON.parse(localStorage.getItem(STORAGE_KEYS.queue) || '[]') || []; } catch (e) { state.queue = []; }
+        try { state.drafts = JSON.parse(localStorage.getItem(STORAGE_KEYS.drafts) || '{}') || {}; } catch (e) { state.drafts = {}; }
+        try { state.ubicacionesCerradas = JSON.parse(localStorage.getItem(STORAGE_KEYS.closed) || '{}') || {}; } catch (e) { state.ubicacionesCerradas = {}; }
+
+        $('inputAuxTop').value = state.config.auxiliar || '';
+        $('cfgAux').value = state.config.auxiliar || '';
+        $('cfgApiUrl').value = state.config.apiUrl || '';
+        $('cfgUpperSerial').checked = state.config.upperSerial !== false;
+        $('cfgAutoFocus').checked = state.config.autoFocus !== false;
+        if (state.inAppsScript) $('cfgUrlGroup').classList.add('hidden');
+      }
+      function saveConfig() { try { localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(state.config)); } catch (e) {} }
+      function saveQueue() { try { localStorage.setItem(STORAGE_KEYS.queue, JSON.stringify(state.queue)); } catch (e) {} updatePendingBadges(); }
+      function saveDrafts() { try { localStorage.setItem(STORAGE_KEYS.drafts, JSON.stringify(state.drafts)); } catch (e) {} }
+      function saveClosed() { try { localStorage.setItem(STORAGE_KEYS.closed, JSON.stringify(state.ubicacionesCerradas)); } catch (e) {} }
+
+      // =========================================================================
+      // BACKEND
+      // =========================================================================
+      function callBackendDatos() {
+        if (state.inAppsScript) {
+          return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerDatosInventario());
+        }
+        const url = (state.config.apiUrl || '').trim();
+        if (!url) return Promise.reject(new Error('SIN_URL'));
+        return fetch(url + (url.includes('?') ? '&' : '?') + 'action=datos&t=' + Date.now(), { method: 'GET', redirect: 'follow' })
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      }
+
+      function callBackendPost(actionName, payload) {
+        if (state.inAppsScript) {
+          return new Promise((res, rej) => {
+            const r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+            if (actionName === 'guardar') r.guardarConteos(payload.registros);
+            else if (actionName === 'guardarCierreNuevoCIE') r.guardarCierreNuevoCIE(payload);
+            else rej(new Error('Acción inválida'));
+          });
+        }
+        const url = (state.config.apiUrl || '').trim();
+        if (!url) return Promise.reject(new Error('SIN_URL'));
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(Object.assign({ action: actionName }, payload)),
+          redirect: 'follow'
+        }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      }
+
+      function autoSeleccionarDiaInicial() {
+        const progs = getProgramacionesList();
+        if (progs.length === 0) { state.selectedProg = '__ALL__'; state.selectedAuxProg = '__ALL__'; return; }
+        // Si el día ya seleccionado existe en los datos, conservarlo
+        if (state.selectedProg !== '__ALL__' && progs.some(p => p.nombre === state.selectedProg)) {
+          if (!state.selectedAuxProg) state.selectedAuxProg = state.selectedProg;
+          return;
+        }
+        // Priorizar el día que coincida con HOY
+        const hoyMatch = progs.find(p => esHoy(p.nombre));
+        state.selectedProg = hoyMatch ? hoyMatch.nombre : (progs.length === 1 ? progs[0].nombre : '__ALL__');
+        if (!state.selectedAuxProg || (state.selectedAuxProg !== '__ALL__' && !progs.some(p => p.nombre === state.selectedAuxProg))) state.selectedAuxProg = state.selectedProg;
+      }
+
+      async function cargarDatos(silent) {
+        setStatus('warn', 'Cargando...');
+        try {
+          const data = await callBackendDatos();
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Respuesta inválida');
+
+          state.connected = true; state.isDemo = false;
+          state.hoyIso = data.hoyIso || '';
+          state.items = (Array.isArray(data.items) ? data.items : []).map(it => Object.assign({ programacion: 'SIN PROGRAMACIÓN' }, it));
+          state.serialesOrigenMapa = data.serialesOrigenMapa || {};
+          state.serialesSheet = data.serialesExistentes || {};
+          state.conteosPrevios = data.conteosPrevios || {};
+          state.ubicacionesCerradas = Object.assign({}, state.ubicacionesCerradas, data.ubicacionesCerradas || {});
+          saveClosed();
+
+          autoSeleccionarDiaInicial();
+          $('demoBanner').classList.add('hidden');
+          $('subtitleSheet').textContent = (data.hojaOrigen || 'pestaña inventario') + ' (Día en Col A) → ' + (data.hojaDestino || 'ciclico');
+          setStatus('ok', 'Sheets conectado');
+          $('cfgModeLabel').textContent = state.inAppsScript ? 'Integrado en Google Apps Script' : 'Web App conectada';
+
+          if (!silent) toast('Datos cargados: ' + state.items.length + ' ref. en ' + getProgramacionesList().length + ' día(s)', 'ok');
+          renderAll();
+        } catch (err) {
+          state.connected = false;
+          if (err && err.message === 'SIN_URL') activarDemo();
+          else {
+            setStatus('err', 'Error conexión');
+            if (!state.items.length) activarDemo();
+            toast('No se pudo conectar: ' + (err.message || err), 'err');
+          }
+        }
+      }
+
+      function activarDemo() {
+        state.isDemo = true; state.connected = false;
+        state.items = DEMO_ITEMS.map(x => ({ ...x }));
+        const map = {};
+        state.items.forEach(it => (it.serialesEsperados || []).forEach(sn => {
+          const u = sn.toUpperCase(); if (!map[u]) map[u] = [];
+          map[u].push({ programacion: it.programacion, ubicacion: it.ubicacion, referencia: it.referencia });
+        }));
+        state.serialesOrigenMapa = map;
+        autoSeleccionarDiaInicial();
+        $('demoBanner').classList.remove('hidden');
+        setStatus('warn', 'Modo Demo');
+        $('cfgModeLabel').textContent = 'Modo demostración local';
+        renderAll();
+      }
+
+      function setStatus(kind, text) { $('statusDot').className = 'dot ' + kind; $('statusText').textContent = text; }
+
+      // =========================================================================
+      // FILTROS POR DÍA Y UBICACIÓN
+      // =========================================================================
+      function getProgramacionesList() {
+        const map = {};
+        state.items.forEach(it => {
+          const p = it.programacion || 'SIN PROGRAMACIÓN';
+          if (!map[p]) map[p] = { nombre: p, totalItems: 0, ubicSet: new Set() };
+          map[p].totalItems++;
+          map[p].ubicSet.add(it.ubicacion);
+        });
+        return Object.keys(map).sort(compararProgramaciones).map(k => ({
+          nombre: k, totalItems: map[k].totalItems, totalUbicaciones: map[k].ubicSet.size
+        }));
+      }
+
+      function getItemsForProgramacion(programacion) {
+        if (!programacion || programacion === '__ALL__') return state.items;
+        return state.items.filter(it => (it.programacion || 'SIN PROGRAMACIÓN') === programacion);
+      }
+      function getItemsForSelectedDay() { return getItemsForProgramacion(state.selectedProg); }
+
+      function getLocationsSummary(programacion = state.selectedProg) {
+        const map = {};
+        getItemsForProgramacion(programacion).forEach(it => {
+          const prog = it.programacion || 'SIN PROGRAMACIÓN';
+          const ub = it.ubicacion || 'SIN UBICACIÓN';
+          const key = closeKeyOf(prog, ub);
+          if (!map[key]) map[key] = { programacion: prog, nombre: ub, total: 0, contadas: 0, serialRefs: 0, sinSerialRefs: 0 };
+          map[key].total++;
+          if (it.requiereSerial) map[key].serialRefs++; else map[key].sinSerialRefs++;
+          const k = itemKeyOf(it);
+          if ((state.drafts[k] && state.drafts[k].saved) || state.conteosPrevios[k]) map[key].contadas++;
+        });
+        return Object.values(map).sort((a, b) => {
+          const c = compararProgramaciones(a.programacion, b.programacion);
+          return c !== 0 ? c : a.nombre.localeCompare(b.nombre);
+        });
+      }
+
+      function getLocationsWithDifferences() {
+        const map = {};
+        getItemsForSelectedDay().forEach(it => {
+          const prog = it.programacion || 'SIN PROGRAMACIÓN';
+          const ub = it.ubicacion || 'SIN UBICACIÓN';
+          const key = closeKeyOf(prog, ub);
+          const d = getDraft(it);
+          const qty = d.requiereSerial ? (d.seriales || []).length : Number(d.cantidad || 0);
+          const qtyDiff = it.tieneCantidadSistema ? qty - Number(it.cantidadSistema) : 0;
+          const noMatch = d.requiereSerial ? (d.seriales || []).filter(sn => evaluarSerialItem(it, sn).coincide === 'NO COINCIDE').length : 0;
+          if (qtyDiff === 0 && noMatch === 0) return;
+          if (!map[key]) map[key] = { programacion: prog, nombre: ub, refs: [], totalDiff: 0, noMatch: 0 };
+          map[key].refs.push(it.referencia);
+          map[key].totalDiff += qtyDiff;
+          map[key].noMatch += noMatch;
+        });
+        return Object.values(map).sort((a, b) => {
+          const c = compararProgramaciones(a.programacion, b.programacion);
+          return c !== 0 ? c : a.nombre.localeCompare(b.nombre);
+        });
+      }
+
+      function renderReportDifferences() {
+        const rows = getLocationsWithDifferences();
+        const list = $('reportDiffList'), count = $('reportDiffCount');
+        if (!list || !count) return;
+        count.textContent = rows.length + (rows.length === 1 ? ' ubicación' : ' ubicaciones');
+        if (!rows.length) {
+          list.innerHTML = '<div class="report-diff-empty">✓ No hay diferencias detectadas en este día.</div>';
+          return;
+        }
+        list.innerHTML = rows.map(row => {
+          const details = [];
+          if (row.totalDiff !== 0) details.push((row.totalDiff > 0 ? '+' : '') + row.totalDiff + ' unidades');
+          if (row.noMatch > 0) details.push(row.noMatch + ' serial(es) no coincide(n)');
+          return `<div class="report-diff-item"><div><div class="report-diff-location">${escHtml(row.nombre)}</div><div class="report-diff-detail">${escHtml(row.programacion)} · ${escHtml(row.refs.slice(0, 3).join(', '))}${row.refs.length > 3 ? ' +' + (row.refs.length - 3) + ' ref.' : ''}</div></div><span class="tag tag-red">${escHtml(details.join(' · '))}</span></div>`;
+        }).join('');
+      }
+
+      function getItemsForActiveLocation() {
+        if (!state.activeLocation || state.activeLocation === '__ALL__') return getItemsForProgramacion(state.activeProgForLoc || state.selectedProg);
+        return state.items.filter(it =>
+          it.ubicacion === state.activeLocation &&
+          (!state.activeProgForLoc || state.activeProgForLoc === '__ALL__' || (it.programacion || 'SIN PROGRAMACIÓN') === state.activeProgForLoc)
+        );
+      }
+
+      // =========================================================================
+      // BORRADORES, ESCANEO Y GUARDADO
+      // =========================================================================
+      function getDraft(item) {
+        const key = itemKeyOf(item);
+        if (!state.drafts[key]) {
+          const prev = state.conteosPrevios[key];
+          state.drafts[key] = {
+            cantidad: prev ? prev.cantidad : 0,
+            seriales: prev && Array.isArray(prev.seriales) ? prev.seriales.slice() : [],
+            requiereSerial: Boolean(item.requiereSerial),
+            observaciones: '',
+            saved: Boolean(prev), savedAt: prev ? prev.fecha : '', savedBy: prev ? prev.auxiliar : ''
+          };
+          if (state.drafts[key].requiereSerial && state.drafts[key].seriales.length > 0) {
+            state.drafts[key].cantidad = state.drafts[key].seriales.length;
+          }
+        }
+        return state.drafts[key];
+      }
+      function getItemByKey(key) { return state.items.find(it => itemKeyOf(it) === key) || null; }
+
+      function addSerialToActive(rawSerial) {
+        const item = getItemByKey(state.selectedKey); if (!item) return false;
+        const parsed = parsearCodigo(rawSerial);
+        let sn = cleanCode(parsed.serial || parsed.codigo); if (!sn) return false;
+        if (state.config.upperSerial !== false) sn = sn.toUpperCase();
+        const draft = getDraft(item);
+        if (draft.seriales.some(s => s.toUpperCase() === sn.toUpperCase())) {
+          beep('warn'); flashScanner('warn');
+          toast('⚠ Serial duplicado en esta referencia: ' + sn, 'warn');
+          return false;
+        }
+        const evalRes = evaluarSerialItem(item, sn);
+        draft.seriales.push(sn); draft.cantidad = draft.seriales.length; draft.requiereSerial = true;
+        saveDrafts();
+        if (evalRes.coincide === 'NO COINCIDE') {
+          beep('warn'); flashScanner('warn');
+          toast('⚠ NO COINCIDE: ' + sn + ' — ' + evalRes.detalle, 'warn');
+        } else {
+          beep('ok'); flashScanner('ok');
+          toast('✓ Serial OK: ' + sn, 'ok');
+        }
+        $('lastScanLabel').textContent = sn + ' · ' + evalRes.coincide;
+        renderDetail(); renderItemsList(); renderKPIs();
+        return true;
+      }
+
+      function handleMainScan(raw) {
+        const parsed = parsearCodigo(raw); if (!parsed.raw) return;
+        const pool = getItemsForActiveLocation();
+        const target = norm(parsed.codigo), sinCeros = target.replace(/^0+/, '');
+        const found = pool.find(it => norm(it.referencia) === target || norm(it.codigoBarras) === target)
+          || (sinCeros && pool.find(it => norm(it.referencia).replace(/^0+/, '') === sinCeros || norm(it.codigoBarras).replace(/^0+/, '') === sinCeros));
+
+        if (found) {
+          state.selectedKey = itemKeyOf(found);
+          const draft = getDraft(found);
+          if (parsed.serial) { draft.requiereSerial = true; renderDetail(); addSerialToActive(parsed.serial); focusScanner(); return; }
+          if (draft.requiereSerial) {
+            beep('ok'); flashScanner('ok');
+            $('lastScanLabel').textContent = 'Ref: ' + found.referencia + ' (escanea serial)';
+            toast('Producto con serial: escanea el serial (1 und c/u)', 'info');
+            renderDetail(); renderItemsList();
+            setTimeout(() => $('serialScanInput').focus(), 40);
+            return;
+          }
+          draft.cantidad = Number(draft.cantidad || 0) + 1;
+          saveDrafts(); beep('ok'); flashScanner('ok');
+          $('lastScanLabel').textContent = found.referencia + ' → ' + draft.cantidad + ' und';
+          renderDetail(); renderItemsList(); renderKPIs(); focusScanner(); return;
+        }
+
+        const snUpper = cleanCode(parsed.serial || parsed.raw).toUpperCase();
+        const ownerBySerial = pool.find(it => (it.serialesEsperados || []).some(s => s.toUpperCase() === snUpper));
+        if (ownerBySerial) { state.selectedKey = itemKeyOf(ownerBySerial); renderDetail(); addSerialToActive(snUpper); focusScanner(); return; }
+
+        const activeItem = getItemByKey(state.selectedKey);
+        if (activeItem && getDraft(activeItem).requiereSerial) { addSerialToActive(parsed.raw); focusScanner(); return; }
+
+        const inOtherRef = state.items.find(it => norm(it.referencia) === target || norm(it.codigoBarras) === target);
+        beep('err'); flashScanner('err');
+        if (inOtherRef) toast('Esa referencia está programada en ' + inOtherRef.programacion + ' / ' + inOtherRef.ubicacion, 'warn');
+        else {
+          const inOtherSn = state.serialesOrigenMapa[snUpper];
+          if (inOtherSn && inOtherSn.length > 0) toast('Serial listado en ' + inOtherSn[0].programacion + ' / ' + inOtherSn[0].ubicacion + ' (' + inOtherSn[0].referencia + ')', 'warn');
+          else toast('Código no encontrado en esta ubicación: ' + parsed.codigo, 'err');
+        }
+        focusScanner();
+      }
+
+      function buildRegistroForItem(item, aux) {
+        const draft = getDraft(item);
+        const requiereSerial = Boolean(draft.requiereSerial);
+        const seriales = requiereSerial ? draft.seriales.slice() : [];
+        const cantidadContada = requiereSerial ? seriales.length : Number(draft.cantidad || 0);
+        const cantSis = item.tieneCantidadSistema ? Number(item.cantidadSistema) : '';
+        const diff = cantSis !== '' ? (cantidadContada - cantSis) : '';
+
+        let huboNoCoincide = false;
+        const evals = seriales.map(sn => {
+          const ev = evaluarSerialItem(item, sn);
+          if (ev.coincide === 'NO COINCIDE') huboNoCoincide = true;
+          return { serial: sn, coincide: ev.coincide, detalle: ev.detalle };
+        });
+
+        const estado = item.esNoListado
+          ? 'NO LISTADO'
+          : (huboNoCoincide ? 'CON NOVEDAD SERIAL' : (cantSis === '' ? 'CONTADO' : (diff === 0 ? 'CUADRA' : (diff > 0 ? 'SOBRANTE' : 'FALTANTE'))));
+
+        return {
+          idRegistro: 'CYC-' + Date.now() + '-' + Math.floor(Math.random() * 9000 + 1000),
+          fechaHora: nowIsoLocal(),
+          auxiliar: aux,
+          programacion: item.programacion || 'SIN PROGRAMACIÓN',
+          ubicacion: item.ubicacion,
+          referencia: item.referencia,
+          codigoBarras: item.codigoBarras,
+          descripcion: item.descripcion,
+          requiereSerial, seriales,
+          serialesEsperados: item.serialesEsperados || [],
+          evaluacionesSeriales: evals,
+          coincideResumen: requiereSerial
+            ? (seriales.length === 0 ? (item.tieneListaSeriales ? 'NO COINCIDE' : 'SIN SERIAL CAPTURADO') : (huboNoCoincide ? 'NO COINCIDE' : (item.tieneListaSeriales ? 'COINCIDE' : 'SIN LISTADO SERIAL')))
+            : 'N/A',
+          cantidadSistema: cantSis, cantidadContada, diferencia: diff, estado,
+          esNoListado: Boolean(item.esNoListado),
+          observaciones: (draft.observaciones || '').trim(),
+          synced: false
+        };
+      }
+
+      async function saveActiveItem() {
+        const item = getItemByKey(state.selectedKey); if (!item) return;
+        const aux = ($('inputAuxTop').value || state.config.auxiliar || '').trim();
+        if (!aux) { toast('Ingresa el nombre del auxiliar', 'warn'); return; }
+        state.config.auxiliar = aux; saveConfig();
+
+        const draft = getDraft(item);
+        draft.observaciones = ($('inputObs').value || '').trim();
+        if (draft.requiereSerial && draft.seriales.length === 0) {
+          if (!confirm('Referencia con serial sin seriales escaneados (0 und). ¿Guardar así?')) return;
+        }
+        const reg = buildRegistroForItem(item, aux);
+        draft.cantidad = reg.cantidadContada; draft.saved = true; draft.savedAt = reg.fechaHora; draft.savedBy = aux;
+        saveDrafts();
+        state.conteosPrevios[itemKeyOf(item)] = { cantidad: reg.cantidadContada, seriales: reg.seriales.slice(), auxiliar: aux, fecha: reg.fechaHora };
+        state.queue.unshift(reg); saveQueue();
+
+        beep('save'); renderDetail(); renderItemsList(); renderKPIs();
+        if (state.isDemo) toast('Guardado (Demo): ' + item.referencia + ' · ' + reg.programacion, 'ok');
+        else await sincronizarPendientes(true);
+        if (state.config.autoFocus !== false) setTimeout(() => $('mainScanInput').focus(), 80);
+      }
+
+      async function sincronizarPendientes(fromSave) {
+        if (state.syncing) return;
+        const pendientes = state.queue.filter(r => !r.synced);
+        if (!pendientes.length) { if (!fromSave) toast('Todo está sincronizado en "ciclico"', 'ok'); return; }
+        if (state.isDemo) { toast('Modo Demo: conecta Sheets para enviar ' + pendientes.length + ' reg.', 'warn'); return; }
+
+        state.syncing = true; $('btnSyncNow').disabled = true;
+        try {
+          const res = await callBackendPost('guardar', { registros: pendientes });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'Error guardando');
+          const set = new Set(res.idsProcesados || []);
+          pendientes.forEach(p => { if (!set.size || set.has(p.idRegistro)) { p.synced = true; delete p.error; } });
+          saveQueue(); setStatus('ok', 'Sheets conectado');
+          toast('✓ Guardado en "' + (res.hojaDestino || 'ciclico') + '": ' + (res.guardados || 0) + ' fila(s)', 'ok');
+          renderHistory();
+        } catch (err) {
+          setStatus('err', 'Error envío');
+          pendientes.forEach(p => p.error = err.message || String(err));
+          saveQueue(); toast('Error enviando: ' + (err.message || err), 'err');
+        } finally { state.syncing = false; $('btnSyncNow').disabled = false; }
+      }
+
+      // =========================================================================
+      // CIERRE DE UBICACIÓN
+      // =========================================================================
+      function calcularReporteCierre() {
+        const pool = getItemsForActiveLocation();
+        const okSerials = [], noMatchSerials = [], missingSerials = [], unitDiffs = [], unsavedItems = [];
+
+        pool.forEach(it => {
+          const d = getDraft(it);
+          if (!d.saved) unsavedItems.push(it);
+          if (d.requiereSerial) {
+            const scannedUpper = new Set((d.seriales || []).map(s => String(s).toUpperCase()));
+            (d.seriales || []).forEach(sn => {
+              const ev = evaluarSerialItem(it, sn);
+              if (ev.coincide === 'NO COINCIDE') noMatchSerials.push({ referencia: it.referencia, serial: sn, detalle: ev.detalle });
+              else okSerials.push({ referencia: it.referencia, serial: sn });
+            });
+            if (it.tieneListaSeriales) {
+              (it.serialesEsperados || []).forEach(esp => {
+                if (!scannedUpper.has(String(esp).toUpperCase())) {
+                  missingSerials.push({ referencia: it.referencia, codigoBarras: it.codigoBarras, descripcion: it.descripcion, serial: esp, detalle: 'En pestaña inventario y NO escaneado' });
+                }
+              });
+            }
+          } else if (it.tieneCantidadSistema) {
+            const cont = Number(d.cantidad || 0), sis = Number(it.cantidadSistema);
+            if (cont !== sis) unitDiffs.push({ referencia: it.referencia, esperado: sis, contado: cont, diferencia: cont - sis });
+          }
+        });
+        return {
+          programacion: state.activeProgForLoc || state.selectedProg,
+          ubicacion: state.activeLocation,
+          okSerials, noMatchSerials, missingSerials, unitDiffs, unsavedItems,
+          hayNovedad: noMatchSerials.length > 0 || missingSerials.length > 0 || unitDiffs.length > 0
+        };
+      }
+
+      function abrirModalCierreUbicacion() {
+        if (!state.activeLocation || state.activeLocation === '__ALL__') { toast('Selecciona una ubicación específica', 'warn'); return; }
+        const rep = calcularReporteCierre();
+        state.lastCloseReport = rep;
+
+        $('closeLocName').textContent = rep.ubicacion;
+        $('closeLocProg').textContent = rep.programacion;
+        $('closeKpiOk').textContent = rep.okSerials.length;
+        $('closeKpiNoMatch').textContent = rep.noMatchSerials.length;
+        $('closeKpiMissing').textContent = rep.missingSerials.length;
+        $('closeKpiUnitDiff').textContent = rep.unitDiffs.length;
+
+        const alertBox = $('closeAlertBox');
+        if (rep.hayNovedad) {
+          alertBox.classList.remove('hidden');
+          alertBox.innerHTML = '<div><strong>Novedades detectadas:</strong> Debes escribir una <strong>observación obligatoria</strong> antes de cerrar esta ubicación.</div>';
+          $('labelCloseObs').textContent = 'Observación de cierre (OBLIGATORIA) *';
+        } else if (rep.unsavedItems.length > 0) {
+          alertBox.classList.remove('hidden');
+          alertBox.innerHTML = '<div>' + rep.unsavedItems.length + ' ref. sin guardar se guardarán automáticamente al cerrar.</div>';
+          $('labelCloseObs').textContent = 'Observación de cierre (opcional)';
+        } else {
+          alertBox.classList.add('hidden');
+          $('labelCloseObs').textContent = 'Observación de cierre (opcional)';
+        }
+
+        const rows = [];
+        rep.noMatchSerials.forEach(x => rows.push(`<tr><td><span class="tag tag-red">NO COINCIDE</span></td><td class="mono"><strong>${escHtml(x.referencia)}</strong></td><td class="mono">${escHtml(x.serial)}</td><td>${escHtml(x.detalle)}</td></tr>`));
+        rep.missingSerials.forEach(x => rows.push(`<tr><td><span class="tag tag-amber">FALTANTE</span></td><td class="mono"><strong>${escHtml(x.referencia)}</strong></td><td class="mono">${escHtml(x.serial)}</td><td>${escHtml(x.detalle)}</td></tr>`));
+        rep.unitDiffs.forEach(x => rows.push(`<tr><td><span class="tag tag-blue">DIF. UNIDADES</span></td><td class="mono"><strong>${escHtml(x.referencia)}</strong></td><td class="tabular">${x.contado} / ${x.esperado} (${x.diferencia > 0 ? '+' : ''}${x.diferencia})</td><td>SIN SERIAL con diferencia</td></tr>`));
+        $('closeDiscrepanciesWrap').classList.toggle('hidden', rows.length === 0);
+        $('closeDiscTbody').innerHTML = rows.join('');
+        $('inputCloseObs').value = '';
+        $('modalCloseLoc').classList.remove('hidden');
+        setTimeout(() => $('inputCloseObs').focus(), 60);
+      }
+
+      function autocompletarObsCierre() {
+        const rep = state.lastCloseReport; if (!rep) return;
+        const p = [];
+        if (rep.noMatchSerials.length) p.push('No coinciden: ' + rep.noMatchSerials.map(x => x.serial + ' (' + x.referencia + ')').join(', '));
+        if (rep.missingSerials.length) p.push('Faltantes: ' + rep.missingSerials.map(x => x.serial + ' (' + x.referencia + ')').join(', '));
+        if (rep.unitDiffs.length) p.push('Dif. unidades: ' + rep.unitDiffs.map(x => x.referencia + ' ' + x.contado + '/' + x.esperado).join(', '));
+        $('inputCloseObs').value = p.length ? p.join(' | ') : 'Ubicación contada sin novedades.';
+      }
+
+      async function confirmarCierreUbicacion() {
+        const rep = state.lastCloseReport; if (!rep) return;
+        const aux = ($('inputAuxTop').value || state.config.auxiliar || '').trim();
+        const obs = ($('inputCloseObs').value || '').trim();
+        if (rep.hayNovedad && !obs) { beep('warn'); toast('⚠ Escribe la observación obligatoria', 'warn'); $('inputCloseObs').focus(); return; }
+
+        $('btnConfirmCloseLoc').disabled = true;
+        try {
+          const toSave = [];
+          getItemsForActiveLocation().forEach(it => {
+            const d = getDraft(it);
+            if (!d.saved) { const reg = buildRegistroForItem(it, aux); d.saved = true; d.savedAt = reg.fechaHora; d.savedBy = aux; state.queue.unshift(reg); toSave.push(reg); }
+          });
+          saveDrafts(); saveQueue();
+          if (!state.isDemo && toSave.length) await sincronizarPendientes(true);
+
+          const payload = {
+            programacion: rep.programacion,
+            ubicacion: rep.ubicacion,
+            auxiliar: aux,
+            observacion: obs || 'Ubicación cerrada sin novedades',
+            serialesFaltantes: rep.missingSerials,
+            totalCoincide: rep.okSerials.length,
+            totalNoCoincide: rep.noMatchSerials.length,
+            totalDiferenciasUnidades: rep.unitDiffs.length,
+            resumen: 'Cierre ' + rep.programacion + ' · ' + rep.ubicacion + ' · OK:' + rep.okSerials.length + ' · NoCoincide:' + rep.noMatchSerials.length + ' · Faltantes:' + rep.missingSerials.length + ' · DifUnd:' + rep.unitDiffs.length
+          };
+
+          if (!state.isDemo) {
+            const res = await callBackendPost('guardarCierreNuevoCIE', payload);
+            if (!res || !res.ok) throw new Error((res && res.error) || 'Error cerrando ubicación');
+            if (res.hojaCierre !== 'cierres CIE') throw new Error('El servidor confirmó una pestaña inesperada: ' + (res.hojaCierre || 'sin nombre') + '. No se marcó el cierre como completado.');
+          }
+
+          state.ubicacionesCerradas[closeKeyOf(rep.programacion, rep.ubicacion)] = {
+            programacion: rep.programacion, fecha: nowIsoLocal(), auxiliar: aux,
+            resultado: rep.hayNovedad ? 'CON NOVEDAD' : 'OK', observacion: payload.observacion
+          };
+          saveClosed();
+          beep('save'); $('modalCloseLoc').classList.add('hidden');
+          toast('✓ Reporte de cierre de ' + rep.ubicacion + ' (' + rep.programacion + ') guardado en "cierres CIE"', 'ok');
+          renderAll();
+        } catch (err) {
+          toast('Error cerrando ubicación: ' + (err.message || err), 'err');
+        } finally { $('btnConfirmCloseLoc').disabled = false; }
+      }
+
+      // =========================================================================
+      // RENDER
+      // =========================================================================
+      function renderDayChips() {
+        const progs = getProgramacionesList();
+        const chipsWrap = $('dayChips');
+        const auxFilter = $('selectProgramacionAux');
+        if (auxFilter) {
+          auxFilter.innerHTML = '<option value="__ALL__">Todos los días</option>' + progs.map(p => `<option value="${escHtml(p.nombre)}">${escHtml(p.nombre)}</option>`).join('');
+          auxFilter.value = state.selectedAuxProg || '__ALL__';
+        }
+        const allBtn = `<button class="day-chip ${state.selectedProg === '__ALL__' ? 'active' : ''}" data-prog="__ALL__">Todos los días <span class="cnt">${state.items.length}</span></button>`;
+        const btns = progs.map(p => {
+          const isToday = esHoy(p.nombre);
+          return `<button class="day-chip ${state.selectedProg === p.nombre ? 'active' : ''} ${isToday ? 'today' : ''}" data-prog="${escHtml(p.nombre)}">${isToday ? '★ ' : ''}${escHtml(p.nombre)} <span class="cnt">${p.totalUbicaciones} ub · ${p.totalItems} ref</span></button>`;
+        }).join('');
+        chipsWrap.innerHTML = allBtn + btns;
+        chipsWrap.querySelectorAll('.day-chip').forEach(b => b.addEventListener('click', () => {
+          state.selectedProg = b.getAttribute('data-prog');
+          renderAll();
+        }));
+        $('dayInfoText').textContent = state.selectedProg === '__ALL__'
+          ? 'Mostrando toda la programación (' + progs.length + ' día(s))'
+          : 'Filtrado por día: ' + state.selectedProg + (esHoy(state.selectedProg) ? ' (HOY)' : '');
+      }
+
+      function updatePendingBadges() {
+        const pending = state.queue.filter(r => !r.synced).length;
+        $('pendingBadge').textContent = pending;
+        $('pendingBadge').classList.toggle('hidden', pending === 0);
+        $('kpiPendientesEnvio').textContent = pending;
+      }
+
+      function renderKPIs() {
+        const locs = getLocationsSummary(state.selectedProg);
+        const closedLocs = locs.filter(l => state.ubicacionesCerradas[closeKeyOf(l.programacion, l.nombre)]).length;
+        const dayItems = getItemsForSelectedDay();
+        const serialRefs = dayItems.filter(i => i.requiereSerial).length;
+        const contadas = dayItems.filter(it => (state.drafts[itemKeyOf(it)] && state.drafts[itemKeyOf(it)].saved) || state.conteosPrevios[itemKeyOf(it)]).length;
+
+        $('kpiUbicaciones').textContent = locs.length;
+        $('kpiUbicDone').textContent = closedLocs + ' cerradas';
+        $('kpiRefs').textContent = dayItems.length;
+        $('kpiSerialRefs').textContent = serialRefs + ' con serial · ' + (dayItems.length - serialRefs) + ' sin serial';
+        const avance = dayItems.length ? Math.round((contadas / dayItems.length) * 100) : 0;
+        const pendientes = Math.max(0, dayItems.length - contadas);
+        const noSerial = Math.max(0, dayItems.length - serialRefs);
+        const locPct = locs.length ? Math.round((closedLocs / locs.length) * 100) : 0;
+        $('kpiAvance').textContent = avance + '%';
+        $('kpiContadas').textContent = contadas + ' de ' + dayItems.length + ' contadas';
+        if ($('reportLegendCounted')) $('reportLegendCounted').textContent = contadas;
+        if ($('reportLegendSerial')) $('reportLegendSerial').textContent = serialRefs;
+        if ($('reportLegendPending')) $('reportLegendPending').textContent = pendientes;
+        if ($('reportLegendNoSerial')) $('reportLegendNoSerial').textContent = noSerial;
+        if ($('reportDonut')) {
+          const totalVisual = Math.max(1, contadas + pendientes + serialRefs + noSerial);
+          const a = Math.round(contadas / totalVisual * 100), b = Math.round((contadas + pendientes) / totalVisual * 100), c = Math.round((contadas + pendientes + serialRefs) / totalVisual * 100);
+          $('reportDonut').style.background = `conic-gradient(#087fbd 0 ${a}%, #20b4cf ${a}% ${b}%, #7dd3fc ${b}% ${c}%, #dbeafe ${c}% 100%)`;
+        }
+        const setReportBar = (id, value) => { if ($(id)) $(id).style.width = Math.min(100, Math.max(0, value)) + '%'; };
+        if ($('reportClosedPct')) $('reportClosedPct').textContent = locPct + '%'; setReportBar('reportClosedBar', locPct);
+        if ($('reportProgressPct')) $('reportProgressPct').textContent = Math.max(0, 100 - locPct - (locs.length ? Math.round((locs.filter(l => !l.contadas).length / locs.length) * 100) : 0)) + '%'; setReportBar('reportProgressBar', avance);
+        const pendingLocPct = locs.length ? Math.round((locs.filter(l => !l.contadas).length / locs.length) * 100) : 0;
+        if ($('reportPendingPct')) $('reportPendingPct').textContent = pendingLocPct + '%'; setReportBar('reportPendingBar', pendingLocPct);
+        renderReportDifferences();
+        updatePendingBadges(); updateModuleMenuCounts();
+      }
+
+      function renderLocations() {
+        const q = norm($('inputLocSearch').value);
+        const locs = getLocationsSummary(state.selectedAuxProg).filter(l => !q || norm(l.nombre).includes(q) || norm(l.programacion).includes(q));
+        const grid = $('locationsGrid');
+        if (!locs.length) {
+          grid.innerHTML = '<div class="card" style="grid-column:1/-1; padding:32px; text-align:center; color:var(--text-muted);">No hay ubicaciones programadas para este día.</div>';
+          return;
+        }
+        grid.innerHTML = locs.map(l => {
+          const pct = l.total ? Math.round((l.contadas / l.total) * 100) : 0;
+          const cierre = state.ubicacionesCerradas[closeKeyOf(l.programacion, l.nombre)];
+          const ok = cierre && cierre.resultado === 'OK';
+          const warn = cierre && cierre.resultado !== 'OK';
+          const badge = cierre
+            ? `<span class="tag ${ok ? 'tag-green' : 'tag-amber'}">${ok ? 'Cerrada OK' : 'Cerrada c/nov'}</span>`
+            : `<span class="tag ${l.contadas > 0 ? 'tag-blue' : 'tag-gray'}">${l.contadas > 0 ? 'En curso' : 'Pendiente'}</span>`;
+          return `
+            <div class="loc-card ${ok ? 'done' : (warn ? 'closed-warn' : '')}" data-prog="${escHtml(l.programacion)}" data-loc="${escHtml(l.nombre)}">
+              <div class="loc-head"><div class="loc-name">${escHtml(l.nombre)}</div>${badge}</div>
+              ${state.selectedAuxProg === '__ALL__' ? `<div><span class="tag tag-gray">📅 ${escHtml(l.programacion)}</span></div>` : ''}
+              <div class="progress-track"><div class="progress-fill ${ok ? 'done' : ''}" style="width:${pct}%"></div></div>
+              <div class="loc-meta">
+                <span class="tabular"><strong>${l.contadas}</strong> / ${l.total} ref.</span>
+                <span>
+                  ${l.serialRefs > 0 ? `<span class="tag tag-teal">${l.serialRefs} serial</span>` : ''}
+                  ${l.sinSerialRefs > 0 ? `<span class="tag tag-blue">${l.sinSerialRefs} sin serial</span>` : ''}
+                </span>
+              </div>
+              ${cierre && cierre.observacion ? `<div style="font-size:11px; color:var(--text-muted); border-top:1px solid var(--border); padding-top:6px;">📝 ${escHtml(cierre.observacion)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+        grid.querySelectorAll('.loc-card').forEach(el => el.addEventListener('click', () => enterLocation(el.getAttribute('data-prog'), el.getAttribute('data-loc'))));
+      }
+
+      function enterLocation(progName, locName) {
+        const aux = ($('inputAuxTop').value || state.config.auxiliar || '').trim();
+        if (!aux) { toast('Escribe tu nombre en "Auxiliar" antes de iniciar', 'warn'); $('inputAuxTop').focus(); return; }
+        state.config.auxiliar = aux; saveConfig();
+
+        state.activeProgForLoc = progName;
+        state.activeLocation = locName;
+        state.selectedKey = null;
+        state.filterStatus = 'all';
+        state.filterText = '';
+        $('inputItemFilter').value = '';
+        $('lastScanLabel').textContent = '';
+
+        $('activeProgChip').textContent = '📅 ' + (progName === '__ALL__' ? 'Todos los días' : progName);
+        $('activeLocTitle').textContent = locName === '__ALL__' ? 'TODAS LAS UBICACIONES' : locName;
+        $('btnCloseLocation').classList.toggle('hidden', locName === '__ALL__');
+        $('viewLocations').classList.add('hidden');
+        $('viewAudit').classList.remove('hidden');
+
+        document.querySelectorAll('.chip-filter').forEach(c => c.classList.toggle('active', c.getAttribute('data-filter') === 'all'));
+        renderItemsList(); renderDetail(); focusScanner();
+      }
+
+      function renderItemsList() {
+        const pool = getItemsForActiveLocation();
+        const contadasTot = pool.filter(it => getDraft(it).saved || state.conteosPrevios[itemKeyOf(it)]).length;
+        $('activeLocProgress').textContent = contadasTot + ' / ' + pool.length + ' contadas';
+
+        const cierre = state.activeLocation && state.activeLocation !== '__ALL__'
+          ? state.ubicacionesCerradas[closeKeyOf(state.activeProgForLoc, state.activeLocation)]
+          : null;
+        const closedTag = $('activeLocClosedTag');
+        if (cierre) {
+          closedTag.textContent = cierre.resultado === 'OK' ? 'CERRADA OK' : 'CERRADA C/NOVEDAD';
+          closedTag.className = 'tag ' + (cierre.resultado === 'OK' ? 'tag-green' : 'tag-amber');
+        } else closedTag.classList.add('hidden');
+
+        const q = norm(state.filterText);
+        const filtered = pool.filter(it => {
+          const serialHit = (it.serialesEsperados || []).some(s => norm(s).includes(q));
+          if (q && !norm(it.referencia).includes(q) && !norm(it.codigoBarras).includes(q) && !norm(it.descripcion).includes(q) && !serialHit) return false;
+          const d = getDraft(it);
+          const counted = d.saved || Boolean(state.conteosPrevios[itemKeyOf(it)]);
+          const diff = it.tieneCantidadSistema ? (Number(d.cantidad || 0) - Number(it.cantidadSistema)) : 0;
+          const hasNoMatch = d.requiereSerial && (d.seriales || []).some(sn => evaluarSerialItem(it, sn).coincide === 'NO COINCIDE');
+          if (state.filterStatus === 'pending') return !counted;
+          if (state.filterStatus === 'counted') return counted;
+          if (state.filterStatus === 'diff') return hasNoMatch || (counted && it.tieneCantidadSistema && diff !== 0);
+          if (state.filterStatus === 'serial') return Boolean(d.requiereSerial || it.requiereSerial);
+          if (state.filterStatus === 'sinserial') return !(d.requiereSerial || it.requiereSerial);
+          return true;
+        });
+
+        const list = $('itemsList');
+        if (!filtered.length) {
+          list.innerHTML = '<div style="padding:28px; text-align:center; color:var(--text-muted);">No hay referencias para este filtro.</div>';
+          return;
+        }
+        list.innerHTML = filtered.map(it => {
+          const key = itemKeyOf(it), d = getDraft(it);
+          const qty = d.requiereSerial ? (d.seriales || []).length : Number(d.cantidad || 0);
+          const diff = it.tieneCantidadSistema ? (qty - Number(it.cantidadSistema)) : null;
+          const noMatch = d.requiereSerial ? (d.seriales || []).filter(sn => evaluarSerialItem(it, sn).coincide === 'NO COINCIDE').length : 0;
+          let badge = '<span class="tag tag-gray">Pendiente</span>';
+          if (it.esNoListado) badge = '<span class="tag tag-amber">No listado</span>';
+          else if (noMatch > 0) badge = `<span class="tag tag-red">${noMatch} no coincide</span>`;
+          else if (d.saved) badge = diff === null ? '<span class="tag tag-green">Contado</span>' : (diff === 0 ? '<span class="tag tag-green">Cuadra</span>' : (diff > 0 ? `<span class="tag tag-blue">+${diff} Sobrante</span>` : `<span class="tag tag-red">${diff} Faltante</span>`));
+          return `
+            <div class="item-row ${key === state.selectedKey ? 'selected' : ''} ${d.saved ? 'counted' : ''}" data-key="${escHtml(key)}">
+              <div style="min-width:0;">
+                <div class="item-ref-line">
+                  <span class="item-ref">${escHtml(it.referencia)}</span>
+                  ${d.requiereSerial ? '<span class="tag tag-teal">SERIAL (1 und c/u)</span>' : '<span class="tag tag-blue">SIN SERIAL</span>'}
+                  ${state.activeLocation === '__ALL__' ? `<span class="tag tag-gray mono">${escHtml(it.ubicacion)}</span>` : ''}
+                </div>
+                <div class="item-desc">${escHtml(it.descripcion)}</div>
+                <div class="item-sub">${it.tieneListaSeriales ? `${it.serialesEsperados.length} serial(es) en pestaña inventario` : `EAN/QR: ${escHtml(it.codigoBarras || '—')}`}</div>
+              </div>
+              <div class="item-qty-box">
+                <div class="qty-ratio">${qty}${it.tieneCantidadSistema ? ` <span style="color:var(--text-muted); font-weight:500;">/ ${it.cantidadSistema}</span>` : ''}</div>
+                ${badge}
+              </div>
+            </div>
+          `;
+        }).join('');
+        list.querySelectorAll('.item-row').forEach(el => el.addEventListener('click', () => {
+          state.selectedKey = el.getAttribute('data-key');
+          renderItemsList(); renderDetail();
+          const it = getItemByKey(state.selectedKey);
+          if (it && getDraft(it).requiereSerial) setTimeout(() => $('serialScanInput').focus(), 40);
+        }));
+      }
+
+      function renderDetail() {
+        const item = getItemByKey(state.selectedKey);
+        const sBox = $('scannerBox');
+        if (!item) {
+          $('detailEmpty').classList.remove('hidden'); $('detailContent').classList.add('hidden');
+          sBox.classList.remove('serial-mode');
+          $('scannerModeLabel').innerHTML = '<span class="dot ok"></span> Pistola QR / Barras · Buscar Producto o Serial';
+          $('scannerTargetTag').textContent = 'Modo: Reconocimiento';
+          return;
+        }
+        $('detailEmpty').classList.add('hidden'); $('detailContent').classList.remove('hidden');
+
+        const draft = getDraft(item), ms = Boolean(draft.requiereSerial);
+        
+        if (!ms) stopSerialCamera();
+        const qty = ms ? draft.seriales.length : Number(draft.cantidad || 0);
+        const cantSis = item.tieneCantidadSistema ? Number(item.cantidadSistema) : null;
+        const diff = cantSis !== null ? (qty - cantSis) : null;
+
+        sBox.classList.toggle('serial-mode', ms);
+        $('scannerModeLabel').innerHTML = ms
+          ? '<span class="dot ok"></span> Pistola QR / Barras · Seriales de ' + escHtml(item.referencia)
+          : '<span class="dot ok"></span> Pistola QR / Barras · SIN SERIAL (Unidades)';
+        $('scannerTargetTag').textContent = ms ? ('1 serial = 1 und (' + qty + ')') : ('Activo: ' + item.referencia);
+
+        $('detRef').textContent = item.referencia;
+        $('detDesc').textContent = item.descripcion;
+        $('detBarcode').textContent = 'EAN/QR: ' + (item.codigoBarras || '—');
+        $('detUnidad').textContent = item.unidad || 'UND';
+        $('detLote').classList.toggle('hidden', !item.lote);
+        if (item.lote) $('detLote').textContent = 'Lote: ' + item.lote;
+        $('detSerialReqTag').classList.toggle('hidden', !ms);
+        $('detSinSerialTag').classList.toggle('hidden', ms);
+        $('detSysQty').textContent = cantSis !== null ? cantSis : '—';
+        $('detCountQty').textContent = qty;
+
+        const diffEl = $('detDiff');
+        if (diff === null) { diffEl.textContent = '—'; diffEl.className = 'val'; }
+        else { diffEl.textContent = diff > 0 ? '+' + diff : String(diff); diffEl.className = 'val ' + (diff === 0 ? 'zero' : (diff > 0 ? 'pos' : 'neg')); }
+
+        const noMatch = ms ? draft.seriales.filter(sn => evaluarSerialItem(item, sn).coincide === 'NO COINCIDE').length : 0;
+        const stTag = $('detStatusTag');
+        if (noMatch > 0) { stTag.textContent = noMatch + ' NO COINCIDE'; stTag.className = 'tag tag-red'; }
+        else if (draft.saved) {
+          stTag.textContent = diff === null ? 'Guardado' : (diff === 0 ? 'Cuadra' : (diff > 0 ? 'Sobrante' : 'Faltante'));
+          stTag.className = 'tag ' + (diff === null || diff === 0 ? 'tag-green' : (diff > 0 ? 'tag-blue' : 'tag-red'));
+        } else { stTag.textContent = 'Sin guardar'; stTag.className = 'tag tag-amber'; }
+
+        $('toggleSerialMode').checked = ms;
+        $('nonSerialBox').classList.toggle('hidden', ms);
+        $('serialBox').classList.toggle('hidden', !ms);
+
+        if (!ms) $('inputManualQty').value = qty;
+        else {
+          $('serialMatchBadge').textContent = (draft.seriales.length - noMatch) + ' OK';
+          $('serialMismatchBadge').textContent = noMatch + ' no coincide';
+          $('serialMismatchBadge').classList.toggle('hidden', noMatch === 0);
+
+          const expWrap = $('expectedWrap');
+          if (item.tieneListaSeriales && item.serialesEsperados.length) {
+            expWrap.classList.remove('hidden');
+            const sc = new Set(draft.seriales.map(s => s.toUpperCase()));
+            const ok = item.serialesEsperados.filter(s => sc.has(s.toUpperCase())).length;
+            $('expectedTitle').textContent = 'Seriales en pestaña inventario (' + ok + ' / ' + item.serialesEsperados.length + '):';
+            $('expectedChips').innerHTML = item.serialesEsperados.map(esp => `<span class="exp-chip ${sc.has(esp.toUpperCase()) ? 'ok' : ''}">${sc.has(esp.toUpperCase()) ? '✓ ' : '○ '}${escHtml(esp)}</span>`).join('');
+          } else expWrap.classList.add('hidden');
+
+          const sList = $('serialList');
+          if (!draft.seriales.length) sList.innerHTML = '<div class="serial-empty">Sin seriales escaneados.<br>Cada serial = <strong>1 unidad</strong>.</div>';
+          else {
+            sList.innerHTML = draft.seriales.slice().reverse().map((sn, idxRev) => {
+              const i = draft.seriales.length - 1 - idxRev;
+              const ev = evaluarSerialItem(item, sn), bad = ev.coincide === 'NO COINCIDE';
+              return `<div class="serial-item ${bad ? 'mismatch' : ''}"><div style="min-width:0;"><div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span class="serial-idx">#${i + 1}</span><strong>${escHtml(sn)}</strong>${ev.coincide === 'COINCIDE' ? '<span class="tag tag-green">COINCIDE</span>' : (bad ? '<span class="tag tag-red">NO COINCIDE</span>' : '<span class="tag tag-gray">OK</span>')}</div>${bad ? `<div class="serial-sub">${escHtml(ev.detalle)}</div>` : ''}</div><button type="button" class="serial-del" data-sn-idx="${i}">✕</button></div>`;
+            }).join('');
+            sList.querySelectorAll('.serial-del').forEach(btn => btn.addEventListener('click', () => {
+              draft.seriales.splice(Number(btn.getAttribute('data-sn-idx')), 1);
+              draft.cantidad = draft.seriales.length; saveDrafts(); renderDetail(); renderItemsList(); renderKPIs();
+            }));
+          }
+        }
+        $('inputObs').value = draft.observaciones || '';
+        $('detSavedInfo').textContent = draft.savedAt ? 'Último guardado: ' + draft.savedAt + (draft.savedBy ? ' · ' + draft.savedBy : '') : '';
+      }
+
+      function renderHistory() {
+        const tbody = $('historyTbody'), pending = state.queue.filter(r => !r.synced).length;
+        $('historySummary').textContent = state.queue.length + ' registros locales · ' + pending + ' pendiente(s)';
+        if (!state.queue.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);">Sin registros aún.</td></tr>'; return; }
+        tbody.innerHTML = state.queue.map(r => {
+          const b = r.synced ? '<span class="tag tag-green">Enviado</span>' : (r.error ? `<span class="tag tag-red" title="${escHtml(r.error)}">Error</span>` : '<span class="tag tag-amber">Pendiente</span>');
+          const c = r.coincideResumen === 'COINCIDE' ? '<span class="tag tag-green">COINCIDE</span>' : (r.coincideResumen === 'NO COINCIDE' ? '<span class="tag tag-red">NO COINCIDE</span>' : `<span class="tag tag-gray">${escHtml(r.coincideResumen || 'N/A')}</span>`);
+          return `<tr><td>${b}</td><td class="mono" style="white-space:nowrap;">${escHtml(r.fechaHora)}</td><td>${escHtml(r.programacion || '—')}</td><td class="mono">${escHtml(r.ubicacion)}</td><td class="mono"><strong>${escHtml(r.referencia)}</strong></td><td>${r.requiereSerial ? r.seriales.length + ' serial(es)' : r.cantidadContada + ' und'}</td><td>${c}</td><td class="tabular">${r.diferencia === '' || r.diferencia == null ? '—' : (r.diferencia > 0 ? '+' + r.diferencia : r.diferencia)}</td><td>${escHtml(r.auxiliar)}</td></tr>`;
+        }).join('');
+      }
+
+      function renderAll() {
+        renderDayChips(); renderKPIs(); renderLocations();
+        if (!$('viewAudit').classList.contains('hidden')) { renderItemsList(); renderDetail(); }
+      }
+
+      function focusScanner() {
+        const a = getItemByKey(state.selectedKey);
+        if (a && getDraft(a).requiereSerial) $('serialScanInput').focus(); else $('mainScanInput').focus();
+      }
+
+      function exportCsv() {
+        if (!state.queue.length) { toast('No hay registros para exportar', 'warn'); return; }
+        const headers = ['ID Registro', 'Fecha y Hora', 'Auxiliar', 'Programación / Día', 'Ubicación', 'Referencia', 'Código Barras', 'Descripción', 'Maneja Serial', 'Serial Contado', 'Coincide Listado', 'Detalle Validación', 'Unidades Sistema', 'Unidades Contadas', 'Diferencia', 'Estado', 'Observaciones', 'Sincronizado'];
+        const rows = [];
+        state.queue.forEach(r => {
+          if (r.requiereSerial && Array.isArray(r.seriales) && r.seriales.length) {
+            r.seriales.forEach((sn, i) => {
+              const ev = (r.evaluacionesSeriales && r.evaluacionesSeriales[i]) || { coincide: '', detalle: '' };
+              rows.push([r.idRegistro + '-S' + (i + 1), r.fechaHora, r.auxiliar, r.programacion, r.ubicacion, r.referencia, r.codigoBarras, r.descripcion, 'SÍ', sn, ev.coincide, ev.detalle, i === 0 ? r.cantidadSistema : '', 1, i === 0 ? r.diferencia : '', r.estado, r.observaciones, r.synced ? 'SÍ' : 'NO']);
+            });
+          } else {
+            rows.push([r.idRegistro, r.fechaHora, r.auxiliar, r.programacion, r.ubicacion, r.referencia, r.codigoBarras, r.descripcion, r.requiereSerial ? 'SÍ' : 'NO', r.requiereSerial ? 'SIN SERIAL CAPTURADO' : 'SIN SERIAL', r.coincideResumen, '', r.cantidadSistema, r.cantidadContada, r.diferencia, r.estado, r.observaciones, r.synced ? 'SÍ' : 'NO']);
+          }
+        });
+        const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        const csv = '\uFEFF' + [headers.map(esc).join(',')].concat(rows.map(r => r.map(esc).join(','))).join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        const a = document.createElement('a'); a.href = url; a.download = 'inventario_ciclico_' + nowIsoLocal().slice(0, 10) + '.csv'; a.click();
+        URL.revokeObjectURL(url); toast('CSV descargado', 'ok');
+      }
+
+      function saveModulePrefs() {
+        try { localStorage.setItem('inventario_modulos_ui_v2', JSON.stringify({ active: state.activeModule || null, collapsed: [...document.querySelectorAll('.home-module')].filter(m => m.classList.contains('is-collapsed')).map(m => m.querySelector('.module-body')?.id).filter(Boolean) })); } catch (_) {}
+      }
+      function loadModulePrefs() {
+        try { return JSON.parse(localStorage.getItem('inventario_modulos_ui_v2') || '{}'); } catch (_) { return {}; }
+      }
+      function selectModule(moduleId, focus = true) {
+        const target = document.getElementById(moduleId); if (!target) return;
+        state.activeModule = moduleId;
+        document.querySelectorAll('.module-menu-item').forEach(btn => btn.classList.toggle('active', btn.dataset.module === moduleId));
+        const visibleModuleIds = moduleId === 'moduleProgramBody' ? ['moduleProgramBody', 'moduleReportBody'] : [moduleId];
+        document.querySelectorAll('.home-module').forEach(module => {
+          const isSelected = visibleModuleIds.includes(module.querySelector('.module-body')?.id);
+          module.classList.toggle('menu-visible', isSelected);
+          module.classList.toggle('menu-focus', isSelected);
+        });
+        if (moduleId === 'moduleProgramBody') {
+          ['moduleProgramBody', 'moduleReportBody'].forEach(id => {
+            const body = document.getElementById(id), heading = document.querySelector('[aria-controls="' + id + '"]');
+            if (body && heading) { body.hidden = false; heading.setAttribute('aria-expanded', 'true'); heading.closest('.home-module')?.classList.remove('is-collapsed'); }
+          });
+        }
+        const toggle = document.querySelector('[aria-controls="' + moduleId + '"]');
+        if (toggle && toggle.getAttribute('aria-expanded') !== 'true') { toggle.setAttribute('aria-expanded','true'); target.hidden = false; toggle.closest('.home-module')?.classList.remove('is-collapsed'); }
+        saveModulePrefs();
+        if (focus) document.getElementById(moduleId)?.closest('.home-module')?.scrollIntoView({ behavior:'smooth', block:'start' });
+      }
+      function restoreModulePrefs() {
+        const prefs = loadModulePrefs();
+        (prefs.collapsed || []).forEach(id => { const body = document.getElementById(id), toggle = document.querySelector('[aria-controls="'+id+'"]'); if (body && toggle) { body.hidden = true; toggle.setAttribute('aria-expanded','false'); toggle.closest('.home-module')?.classList.add('is-collapsed'); } });
+        if (prefs.active) selectModule(prefs.active, false);
+        else {
+          state.activeModule = null;
+          document.querySelectorAll('.module-menu-item').forEach(btn => btn.classList.remove('active'));
+          document.querySelectorAll('.home-module').forEach(module => { module.classList.remove('menu-visible', 'menu-focus'); });
+          saveModulePrefs();
+        }
+      }
+      function updateModuleMenuCounts() {
+        if ($('menuProgramCount')) $('menuProgramCount').textContent = document.querySelectorAll('#dayChips .day-chip').length || '—';
+        if ($('menuReportCount')) $('menuReportCount').textContent = $('kpiPendientesEnvio')?.textContent || '0';
+        if ($('menuAuxCount')) $('menuAuxCount').textContent = document.querySelectorAll('#locationsGrid .loc-card').length || '0';
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.module-menu-item').forEach(btn => btn.addEventListener('click', () => selectModule(btn.dataset.module)));
+        document.querySelectorAll('.module-toggle').forEach(toggle => {
+          const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+          if (!panel) return;
+          toggle.addEventListener('click', () => {
+            const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', String(expanded));
+            panel.hidden = !expanded;
+            const module = toggle.closest('.home-module');
+            if (module) module.classList.toggle('is-collapsed', !expanded);
+            state.activeModule = toggle.getAttribute('aria-controls') === 'moduleReportBody' ? 'moduleProgramBody' : toggle.getAttribute('aria-controls'); saveModulePrefs();
+          });
+          toggle.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              toggle.click();
+            }
+          });
+        });
+        const goHome = () => { $('viewAudit').classList.add('hidden'); $('viewLocations').classList.remove('hidden'); renderAll(); };
+        $('btnHome').addEventListener('click', goHome);
+        $('btnBackLocations').addEventListener('click', goHome);
+        $('inputAuxTop').addEventListener('input', () => { state.config.auxiliar = $('inputAuxTop').value.trim(); $('cfgAux').value = state.config.auxiliar; saveConfig(); });
+        $('selectProgramacionAux').addEventListener('change', e => {
+          state.selectedAuxProg = e.target.value || '__ALL__';
+          renderLocations(); updateModuleMenuCounts();
+          toast('Auxiliar filtrado: ' + (state.selectedAuxProg === '__ALL__' ? 'Todos los días' : state.selectedAuxProg), 'info');
+        });
+        $('inputLocSearch').addEventListener('input', renderLocations);
+        $('inputLocSearch').addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const q = norm($('inputLocSearch').value), locs = getLocationsSummary(state.selectedAuxProg);
+            const f = locs.find(l => norm(l.nombre) === q) || locs.find(l => norm(l.nombre).includes(q));
+            if (f) enterLocation(f.programacion, f.nombre);
+          }
+        });
+        $('btnOpenAllLocations').addEventListener('click', () => enterLocation(state.selectedAuxProg, '__ALL__'));
+        $('btnExportCsvTop').addEventListener('click', exportCsv);
+        $('btnExportCsvModal').addEventListener('click', exportCsv);
+        $('btnReload').addEventListener('click', () => cargarDatos(false));
+        $('btnSyncNow').addEventListener('click', () => sincronizarPendientes(false));
+        $('btnSyncModal').addEventListener('click', () => sincronizarPendientes(false));
+        $('btnCloseLocation').addEventListener('click', abrirModalCierreUbicacion);
+        $('btnAutoFillObs').addEventListener('click', autocompletarObsCierre);
+        $('btnConfirmCloseLoc').addEventListener('click', confirmarCierreUbicacion);
+        $('btnSound').addEventListener('click', () => { state.soundEnabled = !state.soundEnabled; $('btnSound').textContent = state.soundEnabled ? '🔊 Sonido' : '🔇 Silencio'; if (state.soundEnabled) beep('ok'); });
+        $('btnConfig').addEventListener('click', () => $('modalConfig').classList.remove('hidden'));
+        $('btnStatus').addEventListener('click', () => $('modalConfig').classList.remove('hidden'));
+        $('btnBannerConnect').addEventListener('click', () => $('modalConfig').classList.remove('hidden'));
+        $('btnHistory').addEventListener('click', () => { renderHistory(); $('modalHistory').classList.remove('hidden'); });
+        document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.getAttribute('data-close')).classList.add('hidden')));
+
+        $('btnSaveConfig').addEventListener('click', async () => {
+          state.config.auxiliar = $('cfgAux').value.trim(); state.config.apiUrl = $('cfgApiUrl').value.trim();
+          state.config.upperSerial = $('cfgUpperSerial').checked; state.config.autoFocus = $('cfgAutoFocus').checked;
+          $('inputAuxTop').value = state.config.auxiliar; saveConfig(); $('modalConfig').classList.add('hidden');
+          await cargarDatos(false);
+        });
+        $('btnTestConn').addEventListener('click', async () => {
+          state.config.apiUrl = $('cfgApiUrl').value.trim(); saveConfig();
+          try { const r = await callBackendDatos(); toast(r && r.ok ? '✓ OK (v' + (r.version || 1) + '): ' + (r.items || []).length + ' ref.' : 'Error: ' + (r && r.error), r && r.ok ? 'ok' : 'err'); }
+          catch (e) { toast('Fallo conexión: ' + (e.message || e), 'err'); }
+        });
+        $('btnResetLocal').addEventListener('click', () => {
+          if (!confirm('¿Borrar caché local en este navegador?')) return;
+          Object.values(STORAGE_KEYS).forEach(k => { if (k !== STORAGE_KEYS.config) localStorage.removeItem(k); });
+          state.drafts = {}; state.queue = []; state.ubicacionesCerradas = {};
+          renderAll(); renderHistory(); toast('Caché local borrada', 'info');
+        });
+
+        const tMain = () => { const v = $('mainScanInput').value; $('mainScanInput').value = ''; handleMainScan(v); };
+        $('mainScanInput').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); tMain(); } });
+        $('btnMainScan').addEventListener('click', tMain);
+        $('btnRefocus').addEventListener('click', focusScanner);
+
+        document.querySelectorAll('.chip-filter').forEach(btn => btn.addEventListener('click', () => {
+          document.querySelectorAll('.chip-filter').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active'); state.filterStatus = btn.getAttribute('data-filter'); renderItemsList();
+        }));
+        $('inputItemFilter').addEventListener('input', e => { state.filterText = e.target.value; renderItemsList(); });
+
+        const blockSerialClipboard = el => {
+          if (!el) return;
+          ['paste', 'copy', 'cut', 'drop'].forEach(type => el.addEventListener(type, e => { e.preventDefault(); toast('Por seguridad, los seriales solo se escanean o se escriben manualmente', 'warn'); }));
+          el.addEventListener('contextmenu', e => e.preventDefault());
+          el.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'x'].includes(e.key.toLowerCase())) e.preventDefault();
+          });
+        };
+        blockSerialClipboard($('serialScanInput')); blockSerialClipboard($('textareaBulkSerials')); blockSerialClipboard($('serialList')); blockSerialClipboard($('expectedChips'));
+
+        $('toggleSerialMode').addEventListener('change', e => {
+          const it = getItemByKey(state.selectedKey); if (!it) return;
+          const d = getDraft(it); d.requiereSerial = e.target.checked;
+          if (d.requiereSerial) d.cantidad = d.seriales.length;
+          saveDrafts(); renderDetail(); renderItemsList();
+          if (d.requiereSerial) setTimeout(() => $('serialScanInput').focus(), 40);
+        });
+        const updQty = v => { const it = getItemByKey(state.selectedKey); if (!it) return; getDraft(it).cantidad = Math.max(0, Number(v) || 0); saveDrafts(); renderDetail(); renderItemsList(); };
+        $('btnQtyMinus').addEventListener('click', () => updQty(Number($('inputManualQty').value || 0) - 1));
+        $('btnQtyPlus').addEventListener('click', () => updQty(Number($('inputManualQty').value || 0) + 1));
+        $('inputManualQty').addEventListener('input', e => updQty(e.target.value));
+
+        const tSn = () => { const v = $('serialScanInput').value; $('serialScanInput').value = ''; addSerialToActive(v); $('serialScanInput').focus(); };
+        $('serialScanInput').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); tSn(); } });
+        $('btnAddSerial').addEventListener('click', tSn);
+        $('btnCameraSerial').addEventListener('click', startSerialCamera);
+        $('btnStopSerialCamera').addEventListener('click', stopSerialCamera);
+
+        $('btnPasteSerials').addEventListener('click', () => { $('textareaBulkSerials').value = ''; $('modalPasteSerials').classList.remove('hidden'); setTimeout(() => $('textareaBulkSerials').focus(), 50); });
+        $('btnConfirmPasteSerials').addEventListener('click', () => {
+          const toks = $('textareaBulkSerials').value.split(/[\r\n,;]+/).map(cleanCode).filter(Boolean);
+          let ok = 0; toks.forEach(t => { if (addSerialToActive(t)) ok++; });
+          $('modalPasteSerials').classList.add('hidden'); toast('Agregados ' + ok + ' de ' + toks.length, ok === toks.length ? 'ok' : 'warn'); $('serialScanInput').focus();
+        });
+        $('btnClearSerials').addEventListener('click', () => {
+          const it = getItemByKey(state.selectedKey); if (!it) return; const d = getDraft(it);
+          if (!d.seriales.length || !confirm('¿Eliminar los ' + d.seriales.length + ' seriales?')) return;
+          d.seriales = []; d.cantidad = 0; saveDrafts(); renderDetail(); renderItemsList(); $('serialScanInput').focus();
+        });
+        $('inputObs').addEventListener('input', () => { const it = getItemByKey(state.selectedKey); if (it) { getDraft(it).observaciones = $('inputObs').value; saveDrafts(); } });
+        $('btnSaveItem').addEventListener('click', saveActiveItem);
+        $('btnNextItem').addEventListener('click', () => {
+          const pool = getItemsForActiveLocation(); if (!pool.length) return;
+          const idx = pool.findIndex(it => itemKeyOf(it) === state.selectedKey);
+          let next = null; for (let o = 1; o <= pool.length; o++) { const c = pool[(idx + o) % pool.length]; if (!getDraft(c).saved) { next = c; break; } }
+          state.selectedKey = itemKeyOf(next || pool[(idx + 1) % pool.length]); renderItemsList(); renderDetail(); focusScanner();
+        });
+
+        $('btnAddUnexpected').addEventListener('click', () => {
+          $('unexpRef').value = ''; $('unexpBarcode').value = ''; $('unexpDesc').value = ''; $('unexpSerial').checked = false;
+          $('modalUnexpected').classList.remove('hidden'); setTimeout(() => $('unexpRef').focus(), 50);
+        });
+        $('btnConfirmUnexpected').addEventListener('click', () => {
+          const ref = cleanCode($('unexpRef').value); if (!ref) { toast('Escribe o escanea la referencia', 'warn'); return; }
+          const prog = (state.activeProgForLoc && state.activeProgForLoc !== '__ALL__') ? state.activeProgForLoc : (state.selectedProg !== '__ALL__' ? state.selectedProg : 'SIN PROGRAMACIÓN');
+          const ub = (state.activeLocation && state.activeLocation !== '__ALL__') ? state.activeLocation : 'HALLAZGOS';
+          const ni = {
+            filaOrigen: 0, programacion: prog, ubicacion: ub, referencia: ref,
+            codigoBarras: cleanCode($('unexpBarcode').value) || ref,
+            descripcion: $('unexpDesc').value.trim() || 'Producto no listado hallado en conteo',
+            requiereSerial: $('unexpSerial').checked, tieneListaSeriales: false, serialesEsperados: [],
+            cantidadSistema: null, tieneCantidadSistema: false, unidad: 'UND', lote: '', observaciones: '', esNoListado: true
+          };
+          const ex = state.items.find(it => itemKeyOf(it) === itemKeyOf(ni));
+          if (!ex) state.items.unshift(ni);
+          state.selectedKey = itemKeyOf(ex || ni); $('modalUnexpected').classList.add('hidden');
+          renderItemsList(); renderDetail(); focusScanner();
+        });
+      }
+
+      loadLocal(); bindEvents(); restoreModulePrefs(); renderAll();
+      if (state.inAppsScript || state.config.apiUrl) cargarDatos(true); else activarDemo();
+    })();
+  </script>
+</body>
+</html>
