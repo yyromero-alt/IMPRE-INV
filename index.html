@@ -1090,7 +1090,29 @@ function controls(){
   z.min=c.zoom?c.zoom.min:1;z.max=c.zoom?c.zoom.max:4;z.value=z.min;
   z.oninput=()=>{if(c.zoom)apply({zoom:+z.value});else{digital=+z.value;video.style.transform=`scale(${digital})`}};
 }
-$('#torch').onclick=()=>torch?torch():$('#msg').textContent=stream?'Este navegador no permite usar la linterna.':'Primero enciende la cámara.';
+const tieneLuz=m=>{const t=m.getVideoTracks()[0];return !!(t.getCapabilities&&t.getCapabilities().torch)};
+// si el lente abierto no tiene flash, busca otra cámara trasera que sí lo tenga
+async function buscarLuz(){
+  const usada=stream.getVideoTracks()[0].getSettings().deviceId;
+  const lista=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId!==usada&&!/front|frontal|user/i.test(d.label));
+  stream.getTracks().forEach(t=>t.stop());
+  for(const d of lista.map(d=>d.deviceId).concat(usada)){
+    try{
+      const m=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:d},width:{ideal:1920},height:{ideal:1080}}});
+      if(tieneLuz(m)||d===usada){stream=m;video.srcObject=m;await video.play();controls();enfocar();loop();return}
+      m.getTracks().forEach(t=>t.stop());
+    }catch(e){}
+  }
+  stop();$('#msg').textContent='Toca “Usar cámara” otra vez.';
+}
+let buscando=false;
+$('#torch').onclick=async()=>{
+  if(!stream){$('#msg').textContent='Primero enciende la cámara.';return}
+  if(buscando)return;
+  if(!torch){buscando=true;try{await buscarLuz()}catch(e){}buscando=false}
+  if(torch)torch();
+  else $('#msg').textContent='Este celular o navegador no deja encender la linterna desde la web.';
+};
 $('#grip').onpointerdown=e=>e.target.setPointerCapture(e.pointerId);
 $('#grip').onpointermove=e=>{
   if(!e.target.hasPointerCapture(e.pointerId))return;
