@@ -917,49 +917,281 @@
   };
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script type="text/plain" id="qrApp"><!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escáner QR</title>
+<meta name="claude:search" content="Escáner y generador de códigos QR en español. Permite leer un QR con la cámara o desde una foto, crear códigos propios y guardar un historial exportable a CSV. Diseño verde azulado tipo app móvil.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--ink:#17193b;--mute:#5d6085;--teal:#3f3dbb;--on:#fff;--line:#dcdef0;--sun:#ffd23f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111229;--card:#1c1e3d;--ink:#eceefe;--mute:#a8abd0;--teal:#8d8bff;--on:#111229;--line:#34376a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111229;--card:#1c1e3d;--ink:#eceefe;--mute:#a8abd0;--teal:#8d8bff;--on:#111229;--line:#34376a;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:auto;height:100%;display:flex;flex-direction:column}
+section{flex:1;min-height:0;overflow:auto;padding:16px}
+h2{margin:0 0 12px;font-size:1.4rem}
+button,.btn{font:600 1rem Figtree,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:11px 14px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}
+.main{background:var(--teal);color:var(--on);border-color:var(--teal)}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;border:0;background:none;color:var(--mute);border-radius:0;padding:8px 2px;font-size:.8rem}
+nav button.on{color:var(--teal);box-shadow:inset 0 3px var(--teal)}
+svg{display:block;width:26px;height:26px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+#scan{position:relative;padding:0;overflow:hidden;background:#0b0c1c;color:#fff}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#tools{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;z-index:2}
+#tools>*{flex:1;background:#17193bcc;color:#fff;border:0;font-size:.85rem}
+#frame{position:absolute;top:46%;left:50%;width:min(70%,38vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid var(--sun);border-radius:28px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
+#low{position:absolute;bottom:10px;left:12px;right:12px;text-align:center;z-index:2}
+#cam{background:var(--sun);border:0;color:#17193b;border-radius:99px;padding:13px 28px}
+#msg{margin:8px 0;text-shadow:0 1px 3px #000}
+#zbox{display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--sun)}
+#grip{position:absolute;right:-18px;bottom:-18px;width:44px;height:44px;border-radius:50%;background:var(--sun);color:#17193b;display:grid;place-items:center;font-size:1.4rem;pointer-events:auto;touch-action:none;cursor:nwse-resize}
+#res{color:var(--ink);text-align:left;max-height:35vh;overflow:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.box{background:var(--card);border-radius:16px;padding:12px;margin-top:12px;overflow-wrap:anywhere}
+textarea{width:100%;min-height:110px;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:6px 0 8px}
+canvas#qr{display:block;width:100%;max-width:280px;margin:14px auto;border-radius:12px}
+.opt{display:block;padding:8px 0}small{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<section id="scan">
+  <video playsinline muted></video><div id="frame"><b id="grip" role="button" aria-label="Arrastra para cambiar el tamaño del marco">⤡</b></div>
+  <div id="tools"><button id="torch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6h-4zM10 9v12h4V9"/></svg><span>Luz</span></button><label class="btn" tabindex="0" id="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 17l5-6 4 4 3-3 4 5"/></svg>Imagen<input type="file" accept="image/*" id="file" hidden></label><button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18h.01"/></svg>Ayuda</button></div>
+  <div id="low">
+    <div class="box" id="res" hidden><div id="text"></div><div class="row" style="margin-top:10px"><button id="copy">Copiar</button><a class="btn main" id="open" target="_blank" rel="noopener">Abrir enlace</a><button id="close">Cerrar</button></div></div>
+    <p id="msg" role="status">Toca para encender la cámara.</p>
+    <button id="cam">Usar cámara</button>
+    <label id="zbox">−<input type="range" id="zoom" min="1" max="4" step="0.1" value="1" aria-label="Zoom">+</label>
+  </div>
+</section>
+
+<section id="conf" hidden><h2>Ajustes</h2>
+  <div class="box"><label class="opt"><input type="checkbox" id="vib" checked> Vibrar al leer un código</label><label class="opt"><input type="checkbox" id="keep" checked> Guardar historial</label></div>
+</section>
+
+<section id="make" hidden><h2>Crear código</h2>
+  <select id="type" aria-label="Tipo de código" style="width:100%;font:inherit;padding:10px;margin-bottom:8px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid var(--line)"><option value="text">Texto o enlace</option><option value="wifi">Red WiFi</option><option value="tel">Teléfono</option><option value="mail">Correo</option><option value="sms">SMS</option><option value="geo">Ubicación</option><option value="card">Contacto</option></select>
+  <small id="hint">Escribe un texto o pega un enlace.</small>
+  <textarea id="in" placeholder="Escribe un texto o pega un enlace" aria-label="Contenido del código"></textarea>
+  <button class="main" id="gen">Crear código</button>
+  <p id="gmsg" role="status"></p>
+  <canvas id="qr" hidden></canvas>
+  <button id="png" hidden>Guardar imagen</button>
+</section>
+
+<section id="hist" hidden><h2>Historial</h2>
+  <div class="row"><button id="csv">Exportar CSV</button><button id="json">Exportar JSON</button><button id="del">Borrar historial</button></div>
+  <div id="list"></div>
+</section>
+<nav><button data-t="scan" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Escanear</button><button data-t="make"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear</button><button data-t="hist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Historial</button><button data-t="conf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></svg>Ajustes</button></nav>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"><\/script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"><\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"><\/script>
+<script>
+const $=s=>document.querySelector(s),video=$('video'),work=document.createElement('canvas');
+let stream=null,hist=[],dl=null;
+try{hist=JSON.parse(localStorage.getItem('qr-hist'))||[]}catch(e){}
+if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d);
+const persist=()=>{try{localStorage.setItem('qr-hist',JSON.stringify(hist))}catch(e){}};
+['vib','keep'].forEach(id=>{const c=$('#'+id);try{c.checked=localStorage.getItem('qr-'+id)!=='0'}catch(e){}c.onchange=()=>{try{localStorage.setItem('qr-'+id,c.checked?'1':'0')}catch(e){}}});
+const add=(t,k)=>{if(!$('#keep').checked)return;hist.unshift({t,k,d:new Date().toLocaleString('es-CO')});hist=hist.slice(0,100);persist();draw()};
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  stop();
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==b.dataset.t);
+});
+
+let last=null,raw='';
+function pretty(t){
+  const un=s=>s.replace(/\\(.)/g,'$1');
+  if(/^WIFI:/i.test(t)){
+    const g=k=>{const m=t.slice(5).match(new RegExp('(?:^|;)'+k+':((?:\\\\.|[^;\\\\])*)'));return m?un(m[1]):''};
+    return `Red WiFi: ${g('S')}\nContraseña: ${g('P')||'(sin contraseña)'}\nSeguridad: ${g('T')||'ninguna'}`;
+  }
+  return t;
+}
+function show(t){
+  raw=t;$('#text').style.whiteSpace='pre-wrap';
+  $('#text').textContent=pretty(t);$('#res').hidden=false;
+  const web=/^(https?:\/\/|tel:|mailto:|sms:|geo:)/i.test(t),o=$('#open');
+  o.hidden=!web;o.textContent=/^http/i.test(t)?'Abrir enlace':'Abrir';if(web)o.href=t;
+  $('#msg').textContent='Código leído. Revisa el enlace antes de abrirlo.';
+  add(t,'Leído');
+  if(parent!==window){parent.postMessage({qr:t},'*');if(window.CONTINUO)setTimeout(()=>{if(!stream&&!$('#scan').hidden){$('#res').hidden=true;$('#cam').onclick()}},1800)}$('#vib').checked&&navigator.vibrate&&navigator.vibrate(80);
+}
+function read(src,w,h){
+  let x=0,y=0,cw=w,ch=h;
+  if(src===video){
+    const a=$('#scan').getBoundingClientRect(),f=$('#frame').getBoundingClientRect(),k=Math.max(a.width/w,a.height/h)*digital;
+    cw=Math.min(w,f.width/k);ch=Math.min(h,f.height/k);
+    x=Math.max(0,w/2+(f.left+f.width/2-a.left-a.width/2)/k-cw/2);
+    y=Math.max(0,h/2+(f.top+f.height/2-a.top-a.height/2)/k-ch/2);
+  }
+  const s=Math.min(1,1600/Math.max(cw,ch));work.width=cw*s;work.height=ch*s;
+  const c=work.getContext('2d',{willReadFrequently:true});c.drawImage(src,x,y,cw,ch,0,0,work.width,work.height);
+  const r=window.jsQR&&jsQR(c.getImageData(0,0,work.width,work.height).data,work.width,work.height);
+  if(!r||!r.binaryData.length){
+    try{const Z=window.ZXing;return new Z.MultiFormatReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(work))),new Map([[Z.DecodeHintType.TRY_HARDER,true]])).getText()}catch(e){return null}
+  }
+  const bytes=new Uint8Array(r.binaryData);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch(e){return new TextDecoder('windows-1252').decode(bytes)}
+}
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.transform='';digital=1;torch=null;$('#zoom').value=1;$('#torch span').textContent='Luz';$('#cam').textContent='Usar cámara'}
+function loop(){
+  if(!stream)return;
+  if(video.videoWidth){const t=read(video,video.videoWidth,video.videoHeight);if(t&&t===last){stop();show(t);return}last=t;}
+  setTimeout(loop,200);
+}
+$('#cam').onclick=async()=>{
+  if(stream){stop();return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
+    video.srcObject=stream;await video.play();
+    $('#cam').textContent='Detener cámara';$('#msg').textContent='Buscando código…';last=null;controls();loop();
+  }catch(e){stop();$('#msg').textContent='La cámara no está disponible aquí. Usa “Imagen” o abre la página en Chrome.'}
+};
+let digital=1,torch=null;
+function controls(){
+  const tr=stream.getVideoTracks()[0],c=tr.getCapabilities?tr.getCapabilities():{},apply=o=>tr.applyConstraints({advanced:[o]}).catch(()=>{$('#msg').textContent='Tu cámara no permitió ese ajuste.'});
+  let on=false;const z=$('#zoom');
+  torch=c.torch?()=>{on=!on;apply({torch:on});$('#torch span').textContent=on?'Apagar':'Luz'}:null;
+  z.min=c.zoom?c.zoom.min:1;z.max=c.zoom?c.zoom.max:4;z.value=z.min;
+  z.oninput=()=>{if(c.zoom)apply({zoom:+z.value});else{digital=+z.value;video.style.transform=`scale(${digital})`}};
+}
+$('#torch').onclick=()=>torch?torch():$('#msg').textContent=stream?'Este navegador no permite usar la linterna.':'Primero enciende la cámara.';
+$('#grip').onpointerdown=e=>e.target.setPointerCapture(e.pointerId);
+$('#grip').onpointermove=e=>{
+  if(!e.target.hasPointerCapture(e.pointerId))return;
+  const f=$('#frame'),r=f.getBoundingClientRect(),a=$('#scan').getBoundingClientRect(),lim=(v,max)=>Math.max(100,Math.min(max,v))+'px';
+  f.style.width=lim(2*(e.clientX-r.left-r.width/2),a.width-40);
+  f.style.height=lim(2*(e.clientY-r.top-r.height/2),a.height*.6);
+};
+$('#close').onclick=()=>$('#res').hidden=true;
+$('#help').onclick=()=>{$('#msg').textContent='Toca “Usar cámara” y centra el código en el marco, o usa “Imagen”.'};
+$('#pick').onkeydown=e=>{if(e.key==='Enter')$('#file').click()};
+$('#file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;stop();
+  const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const t=read(img,img.width,img.height);URL.revokeObjectURL(u);
+    if(t)show(t);else{$('#res').hidden=true;$('#msg').textContent='No encontré un QR. Acerca la cámara y evita reflejos.'}};
+  img.onerror=()=>$('#msg').textContent='No pude abrir esa imagen. Prueba con otra.';
+  img.src=u;e.target.value='';
+};
+async function copy(t,b){const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copiado'}catch(e){b.textContent='Mantén pulsado el texto'}setTimeout(()=>b.textContent=o,1500)}
+$('#copy').onclick=e=>copy(raw,e.target);
+
+$('#gen').onclick=()=>{
+  const t=build($('#type').value,$('#in').value.trim()),m=$('#gmsg');
+  $('#qr').hidden=$('#png').hidden=true;
+  if(!t){m.textContent='Escribe algo primero.';return}
+  try{
+    qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+    const q=qrcode(0,'M');q.addData(t);q.make();
+    const n=q.getModuleCount(),p=8,c=$('#qr'),x=c.getContext('2d');
+    c.width=c.height=(n+8)*p;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+    for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+4)*p,(r+4)*p,p,p);
+    c.hidden=$('#png').hidden=false;m.textContent='';add(t,'Creado');
+  }catch(e){m.textContent='No se pudo crear. Prueba con un texto más corto.'}
+};
+const hints={text:'Escribe un texto o pega un enlace.',wifi:'Primera línea: nombre de la red. Segunda: contraseña.',tel:'Escribe el número.',mail:'Escribe la dirección de correo.',sms:'Primera línea: número. Segunda: mensaje.',geo:'Latitud y longitud, por ejemplo 1.85,-76.05',card:'Líneas: nombre, teléfono y correo.'};
+$('#type').onchange=e=>$('#hint').textContent=hints[e.target.value];
+function build(k,v){
+  if(!v)return '';
+  const [a,b='',c='']=v.split('\n').map(x=>x.trim()),e=s=>s.replace(/([\\;,:"])/g,'\\$1');
+  if(k==='wifi')return `WIFI:T:${b?'WPA':'nopass'};S:${e(a)};P:${e(b)};;`;
+  if(k==='tel')return 'tel:'+a;
+  if(k==='mail')return 'mailto:'+a;
+  if(k==='sms')return 'sms:'+a+(b?'?body='+encodeURIComponent(b):'');
+  if(k==='geo')return 'geo:'+v.replace(/\s/g,'');
+  if(k==='card')return `BEGIN:VCARD\nVERSION:3.0\nN:${a}\nFN:${a}\nTEL:${b}\nEMAIL:${c}\nEND:VCARD`;
+  return v;
+}
+$('#json').onclick=()=>{if(hist.length)save('historial-qr.json',new Blob([JSON.stringify(hist.map(h=>({fecha:h.d,tipo:h.k,contenido:h.t})),null,2)],{type:'application/json'}))};
+async function save(filename,data){
+  try{
+    if(dl){await dl.save({filename,data});return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();
+  }catch(e){alertMsg('No se guardó el archivo.')}
+}
+const alertMsg=t=>{$('#gmsg').textContent=t;$('#csv').textContent=t;setTimeout(()=>$('#csv').textContent='Exportar CSV',2000)};
+$('#png').onclick=()=>$('#qr').toBlob(b=>save('codigo-qr.png',b));
+$('#csv').onclick=()=>{
+  if(!hist.length)return;
+  const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  const rows=[['Fecha','Tipo','Contenido'],...hist.map(h=>[h.d,h.k,h.t])];
+  save('historial-qr.csv',new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
+};
+let sure=false;
+$('#del').onclick=e=>{
+  if(!sure){sure=true;e.target.textContent='Toca otra vez para borrar';setTimeout(()=>{sure=false;e.target.textContent='Borrar historial'},3000);return}
+  hist=[];persist();draw();
+};
+function draw(){
+  const l=$('#list');l.textContent='';
+  if(!hist.length){l.innerHTML='<p><small>Aquí aparecerán los códigos que leas o crees.</small></p>';return}
+  hist.forEach(h=>{
+    const d=document.createElement('div');d.className='box';
+    const s=document.createElement('small');s.textContent=h.k+', '+h.d;
+    const p=document.createElement('div');p.textContent=h.t;
+    const b=document.createElement('button');b.textContent='Copiar';b.onclick=()=>copy(h.t,b);
+    d.append(s,p,b);l.append(d);
+  });
+}
+draw();
+if(parent!==window)$('#cam').onclick();
+<\/script>
+</body>
+</html>
+</script>
+<style>#toastWrap{z-index:10001!important}</style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);
-  let lector = null, ultimo = '', visto = 0;
+  let marco = null, recibir = null;
 
   const capa = document.createElement('div');
-  capa.className = 'modal-backdrop hidden';
-  capa.innerHTML = '<div class="modal"><div class="modal-body"><div id="qrVista"></div>' +
-    '<button type="button" class="btn btn-dark btn-lg" id="qrCerrar">Cerrar cámara</button></div></div>';
+  capa.style.cssText = 'position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;background:#0b0c1c';
+  capa.innerHTML = '<button type="button" class="btn btn-dark btn-lg" id="qrCerrar">✕ Cerrar escáner</button>';
   document.body.appendChild(capa);
 
-  async function cerrar() {
-    const l = lector; lector = null;
-    capa.classList.add('hidden');
-    if (l) { try { await l.stop(); l.clear(); } catch (e) {} }
+  function cerrar() {
+    if (marco) marco.remove();   // al quitar el marco se apaga la cámara
+    marco = recibir = null;
+    capa.style.display = 'none';
   }
-
-  async function abrir(alLeer) {
-    if (lector) return;
-    if (!window.isSecureContext || !navigator.mediaDevices) return alert('Abre la app con un enlace https en Chrome o Safari.');
-    if (!window.Html5Qrcode) return alert('No cargó el lector. Revisa tu internet.');
-    capa.classList.remove('hidden');
-    ultimo = '';
-    lector = new Html5Qrcode('qrVista');
-    try {
-      await lector.start({ facingMode: 'environment' }, { fps: 10 }, texto => {
-        const repetido = texto === ultimo && Date.now() - visto < 2000;
-        ultimo = texto; visto = Date.now();
-        if (!repetido) alLeer(texto);
-      });
-    } catch (e) {
-      cerrar();
-      alert('No se pudo abrir la cámara. Revisa el permiso del sitio. ' + e);
-    }
+  function abrir(alLeer, continuo) {
+    cerrar();
+    recibir = alLeer;
+    marco = document.createElement('iframe');
+    marco.allow = 'camera; clipboard-write';
+    marco.style.cssText = 'flex:1;width:100%;border:0';
+    marco.srcdoc = $('qrApp').textContent.split('<\\/script').join('</scr' + 'ipt')
+      .replace('<head>', '<head><scr' + 'ipt>window.CONTINUO=' + !!continuo + '</scr' + 'ipt>');
+    capa.appendChild(marco);
+    capa.style.display = 'flex';
   }
+  window.addEventListener('message', e => {
+    if (marco && e.source === marco.contentWindow && e.data && e.data.qr && recibir) recibir(String(e.data.qr));
+  });
   $('qrCerrar').onclick = cerrar;
 
   // Botón "Cámara" de los seriales
   document.addEventListener('click', e => {
     if (!e.target.closest('#btnCameraSerial')) return;
     e.stopPropagation();
-    abrir(texto => { $('serialScanInput').value = texto; $('btnAddSerial').click(); });
+    abrir(texto => { $('serialScanInput').value = texto; $('btnAddSerial').click(); }, true);
   }, true);
 
   // Botón nuevo para escanear la ubicación
@@ -973,6 +1205,17 @@ document.addEventListener('DOMContentLoaded', () => {
     campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   });
   $('inputLocSearch').after(b);
+
+  // Botón para escanear el producto (referencia, EAN, QR o serial)
+  const bp = document.createElement('button');
+  bp.type = 'button'; bp.className = 'btn btn-sm btn-primary'; bp.textContent = '📷 Escanear producto';
+  bp.onclick = () => abrir(texto => {
+    cerrar();
+    const campo = $('mainScanInput');
+    campo.value = texto.trim();
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  });
+  $('btnAddUnexpected').before(bp);
 });
 </script>
 
