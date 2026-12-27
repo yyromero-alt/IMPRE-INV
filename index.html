@@ -947,7 +947,7 @@ svg{display:block;width:26px;height:26px;margin:0 auto 2px;fill:none;stroke:curr
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #tools{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;z-index:2}
 #tools>*{flex:1;background:#17193bcc;color:#fff;border:0;font-size:.85rem}
-#frame{position:absolute;top:46%;left:50%;width:min(70%,38vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid var(--sun);border-radius:28px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
+#frame{position:absolute;top:46%;left:50%;width:min(86%,46vh);aspect-ratio:4/3;transform:translate(-50%,-50%);border:3px solid var(--sun);border-radius:28px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
 #low{position:absolute;bottom:10px;left:12px;right:12px;text-align:center;z-index:2}
 #cam{background:var(--sun);border:0;color:#17193b;border-radius:99px;padding:13px 28px}
 #msg{margin:8px 0;text-shadow:0 1px 3px #000}
@@ -1029,11 +1029,12 @@ function show(t){
   o.hidden=!web;o.textContent=/^http/i.test(t)?'Abrir enlace':'Abrir';if(web)o.href=t;
   $('#msg').textContent='Código leído. Revisa el enlace antes de abrirlo.';
   add(t,'Leído');
-  if(parent!==window){parent.postMessage({qr:t},'*');if(window.CONTINUO)setTimeout(()=>{if(!stream&&!$('#scan').hidden){$('#res').hidden=true;$('#cam').onclick()}},1800)}$('#vib').checked&&navigator.vibrate&&navigator.vibrate(80);
+  if(parent!==window){parent.postMessage({qr:t},'*');if(window.CONTINUO)setTimeout(()=>$('#res').hidden=true,1500)}$('#vib').checked&&navigator.vibrate&&navigator.vibrate(80);
 }
+let turno=0;
 function read(src,w,h){
   let x=0,y=0,cw=w,ch=h;
-  if(src===video){
+  if(src===video&&++turno%3){   // cada 3ª pasada analiza la imagen completa
     const a=$('#scan').getBoundingClientRect(),f=$('#frame').getBoundingClientRect(),k=Math.max(a.width/w,a.height/h)*digital;
     cw=Math.min(w,f.width/k);ch=Math.min(h,f.height/k);
     x=Math.max(0,w/2+(f.left+f.width/2-a.left-a.width/2)/k-cw/2);
@@ -1049,20 +1050,39 @@ function read(src,w,h){
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch(e){return new TextDecoder('windows-1252').decode(bytes)}
 }
 function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.transform='';digital=1;torch=null;$('#zoom').value=1;$('#torch span').textContent='Luz';$('#cam').textContent='Usar cámara'}
-function loop(){
-  if(!stream)return;
-  if(video.videoWidth){const t=read(video,video.videoWidth,video.videoHeight);if(t&&t===last){stop();show(t);return}last=t;}
-  setTimeout(loop,200);
+let nativo=null,done='',doneAt=0,vuelta=0;
+try{if('BarcodeDetector'in window)nativo=new BarcodeDetector()}catch(e){}
+async function loop(){
+  const actual=stream;if(!actual)return;
+  if(video.videoWidth){
+    let t=read(video,video.videoWidth,video.videoHeight);   // recorta el marco en "work"
+    if(nativo){try{const h=await nativo.detect(work);if(h[0])t=h[0].rawValue}catch(e){}}
+    if(actual!==stream)return;
+    if(t){
+      // exige dos lecturas iguales para evitar códigos mal leídos
+      if(t===last&&Date.now()-vuelta<2500){
+        if(!window.CONTINUO){stop();show(t);return}
+        if(t!==done||Date.now()-doneAt>2500)show(t);
+        done=t;doneAt=Date.now();
+      }
+      last=t;vuelta=Date.now();
+    }
+  }
+  setTimeout(loop,80);
 }
 $('#cam').onclick=async()=>{
   if(stream){stop();return}
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
     video.srcObject=stream;await video.play();
-    $('#cam').textContent='Detener cámara';$('#msg').textContent='Buscando código…';last=null;controls();loop();
+    $('#cam').textContent='Detener cámara';$('#msg').textContent='Buscando código…';last=null;controls();setTimeout(()=>{if(stream){controls();enfocar()}},700);loop();
   }catch(e){stop();$('#msg').textContent='La cámara no está disponible aquí. Usa “Imagen” o abre la página en Chrome.'}
 };
 let digital=1,torch=null;
+function enfocar(){
+  const tr=stream.getVideoTracks()[0],c=tr.getCapabilities?tr.getCapabilities():{};
+  if(c.focusMode&&c.focusMode.includes('continuous'))tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+}
 function controls(){
   const tr=stream.getVideoTracks()[0],c=tr.getCapabilities?tr.getCapabilities():{},apply=o=>tr.applyConstraints({advanced:[o]}).catch(()=>{$('#msg').textContent='Tu cámara no permitió ese ajuste.'});
   let on=false;const z=$('#zoom');
