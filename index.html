@@ -468,6 +468,7 @@
 #vel .vel-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:#64748b}
 @media(max-width:800px){#vel .vel-kpis{grid-template-columns:1fr 1fr}#vel .vel-gauges{grid-template-columns:1fr}}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 
@@ -1679,21 +1680,66 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
+      // Una fila por diferencia: solo ubicaciones ya contadas o cerradas
+      function filasDiferencias() {
+        const filas = [];
+        getItemsForSelectedDay().forEach(it => {
+          const d = getDraft(it), prog = it.programacion || 'SIN PROGRAMACIÓN';
+          if (!d.saved && !state.ubicacionesCerradas[closeKeyOf(prog, it.ubicacion)]) return;
+          const prev = state.conteosPrevios[itemKeyOf(it)] || {};
+          const add = (tipo, serial, sistema, contado) => filas.push({ it, tipo, fila: [prog, it.ubicacion, it.referencia, it.descripcion || '', serial, sistema, contado, contado - sistema, tipo, d.savedBy || prev.auxiliar || ''] });
+          if (d.requiereSerial && it.tieneListaSeriales) {
+            const leidos = (d.seriales || []).map(x => String(x).toUpperCase());
+            (it.serialesEsperados || []).forEach(sn => { if (!leidos.includes(String(sn).toUpperCase())) add('FALTANTE', sn, 1, 0); });
+            (d.seriales || []).forEach(sn => { if (evaluarSerialItem(it, sn).coincide === 'NO COINCIDE') add('SOBRANTE', sn, 0, 1); });
+          } else {
+            const cont = d.requiereSerial ? (d.seriales || []).length : Number(d.cantidad || 0);
+            const sis = it.esNoListado ? 0 : (it.tieneCantidadSistema ? Number(it.cantidadSistema) : cont);
+            if (cont !== sis) add(cont < sis ? 'FALTANTE' : 'SOBRANTE', '', sis, cont);
+          }
+        });
+        return filas.sort((a, b) => String(a.fila[1]).localeCompare(String(b.fila[1]), 'es', { numeric: true }));
+      }
+      const COLS_DIF = ['Programación', 'Ubicación', 'Referencia', 'Descripción', 'Serial', 'Sistema', 'Contado', 'Diferencia', 'Tipo', 'Auxiliar'];
+
       function renderReportDifferences() {
-        const rows = getLocationsWithDifferences();
-        const list = $('reportDiffList'), count = $('reportDiffCount');
+        const filas = filasDiferencias(), list = $('reportDiffList'), count = $('reportDiffCount');
         if (!list || !count) return;
-        count.textContent = rows.length + (rows.length === 1 ? ' ubicación' : ' ubicaciones');
-        if (!rows.length) {
-          list.innerHTML = '<div class="report-diff-empty">✓ No hay diferencias detectadas en este día.</div>';
-          return;
-        }
-        list.innerHTML = rows.map(row => {
-          const details = [];
-          if (row.totalDiff !== 0) details.push((row.totalDiff > 0 ? '+' : '') + row.totalDiff + ' unidades');
-          if (row.noMatch > 0) details.push(row.noMatch + ' serial(es) no coincide(n)');
-          return `<div class="report-diff-item"><div><div class="report-diff-location">${escHtml(row.nombre)}</div><div class="report-diff-detail">${escHtml(row.programacion)} · ${escHtml(row.refs.slice(0, 3).join(', '))}${row.refs.length > 3 ? ' +' + (row.refs.length - 3) + ' ref.' : ''}</div></div><span class="tag tag-red">${escHtml(details.join(' · '))}</span></div>`;
-        }).join('');
+        const n = new Set(filas.map(f => f.fila[1])).size;
+        count.textContent = n + (n === 1 ? ' ubicación' : ' ubicaciones');
+        list.style.display = 'block';
+        const celda = 'border:1px solid #cbd5e1;padding:4px 7px;white-space:nowrap;';
+        const fecha = $('fecha2') ? $('fecha2').value : '';
+        list.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
+            <label>Fecha 2º conteo <input type="date" id="fecha2" value="${fecha}" style="width:auto;"></label>
+            <button type="button" class="btn btn-sm btn-teal" id="btnExcelDif" ${filas.length ? '' : 'disabled'}>⬇ Descargar Excel</button></div>` +
+          (filas.length ? `<div style="overflow:auto;max-height:340px;background:#fff;"><table style="border-collapse:collapse;width:100%;font-size:12px;">
+            <thead><tr>${COLS_DIF.map(c => `<th style="${celda}background:#166534;color:#fff;position:sticky;top:0;">${c}</th>`).join('')}</tr></thead>
+            <tbody>${filas.map(f => `<tr style="background:${f.tipo === 'FALTANTE' ? '#fee2e2' : '#fef3c7'}">${f.fila.map(v => `<td style="${celda}">${escHtml(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+            : '<div class="report-diff-empty">✓ No hay diferencias detectadas en este día.</div>');
+        $('btnExcelDif').onclick = descargarExcelDiferencias;
+      }
+
+      function descargarExcelDiferencias() {
+        if (!window.XLSX) { toast('No cargó la librería de Excel. Revisa tu internet.', 'err'); return; }
+        const filas = filasDiferencias(), iso = $('fecha2').value;
+        const fecha = iso ? iso.split('-').reverse().map(Number).join('/') : '';
+        const dif = [COLS_DIF.concat('Conteo 2', 'Auxiliar 2', 'Observación')].concat(filas.map(f => f.fila));
+        // Mismas columnas de la pestaña inventario, lista para pegar y programar el 2º conteo
+        const inv = [['META DIA ', 'MATERIAL', 'PIEZA FABRICANTE', 'SERIAL', 'UNIDADES', 'Ubicación', 'Unidad almacén', 'Nombre 1']];
+        new Set(filas.map(f => f.it)).forEach(it => {
+          const base = (serial, und) => inv.push([fecha, it.referencia, it.codigoBarras || '', serial, und, it.ubicacion, '', it.descripcion || '']);
+          if (it.tieneListaSeriales) it.serialesEsperados.forEach(sn => base(sn, 1));
+          else base('sin serial', it.tieneCantidadSistema ? Number(it.cantidadSistema) : 0);
+        });
+        const libro = XLSX.utils.book_new();
+        [['Diferencias', dif], ['Para inventario', inv]].forEach(([nombre, datos]) => {
+          const hoja = XLSX.utils.aoa_to_sheet(datos);
+          hoja['!cols'] = datos[0].map(() => ({ wch: 18 }));
+          hoja['!autofilter'] = { ref: hoja['!ref'] };
+          XLSX.utils.book_append_sheet(libro, hoja, nombre);
+        });
+        XLSX.writeFile(libro, 'segundo_conteo_' + (iso || new Date().toISOString().slice(0, 10)) + '.xlsx');
       }
 
       function getItemsForActiveLocation() {
