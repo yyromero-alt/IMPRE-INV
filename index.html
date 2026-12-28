@@ -450,6 +450,24 @@
     .toast.info { background: #1e3a8a; border-left: 4px solid #60a5fa; }
     @keyframes slideIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   </style>
+<script src="https://www.gstatic.com/charts/loader.js"></script>
+<style>
+#vel{display:grid;gap:12px;margin-bottom:12px}
+#vel .vel-head{background:linear-gradient(120deg,#102b50,#1769aa);color:#fff;padding:18px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#vel .vel-head b{font-size:22px;display:block}#vel .vel-head small{color:#c8e3ff}
+#velEstado{background:#dcfce7;color:#166534;padding:7px 13px;border-radius:30px;font-size:12px;font-weight:700}
+#vel .vel-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#vel .vel-kpis>div,#vel .vel-gauges>div,#vel .vel-bars{background:#fff;border-radius:13px;box-shadow:0 3px 12px #0000000c;padding:14px}
+#vel .vel-kpis>div{border-left:5px solid #2476c7;font-size:11px;font-weight:700;color:#718096}#vel h2{margin:8px 0 0;font-size:27px;color:#172b4d}
+#vel .vel-gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#vel .vel-gauges>div{text-align:center;font-size:13px;font-weight:700;color:#53657e}
+#vg1,#vg2,#vg3{display:flex;justify-content:center;min-height:170px;margin-top:8px}
+#vel .vel-gauges b{display:block;font-size:28px;color:#172b4d}#vel .vel-gauges small{font-weight:400;color:#8492a6}
+#vel .vel-bars p{display:flex;justify-content:space-between;font-size:13px;margin:10px 0 6px}
+#vel .vel-bars i{display:block;height:11px;background:#e7edf5;border-radius:20px;overflow:hidden}#vel u{display:block;height:100%;width:0;transition:width .5s}
+#vel .vel-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:#64748b}
+@media(max-width:800px){#vel .vel-kpis{grid-template-columns:1fr 1fr}#vel .vel-gauges{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
@@ -517,6 +535,11 @@
                 <span class="day-bar-title">📅 Día / Programación a contar</span>
                 <span id="dayInfoText" style="font-size:12px; color:var(--text-muted);"></span>
               </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <input type="search" id="dayFind" placeholder="Buscar día o ubicación..." style="flex:1;min-width:150px;">
+                <input type="date" id="dayDate" aria-label="Filtrar por fecha" style="width:auto;">
+              </div>
+              <div id="dayAlert"></div>
               <div class="day-chips" id="dayChips"></div>
             </div>
           </div>
@@ -539,9 +562,27 @@
                 <div class="kpi"><div class="report-kpi-icon">◔</div><div class="kpi-label">Avance del día</div><div class="kpi-val tabular" id="kpiAvance">0%</div><div class="kpi-sub" id="kpiContadas">0 contadas</div></div>
                 <div class="kpi"><div class="report-kpi-icon">↥</div><div class="kpi-label">Pendientes de envío</div><div class="kpi-val tabular" id="kpiPendientesEnvio">0</div><div class="kpi-sub">En hoja ciclico</div></div>
               </div>
+              <div id="vel">
+                <div class="vel-head"><div><b>IMC CARGO</b><small>CONTROL Y SEGUIMIENTO DE INVENTARIO</small></div><span id="velEstado">CONECTANDO...</span></div>
+                <div class="vel-kpis">
+                  <div>TOTAL UBICACIONES<h2 id="vTotal">—</h2></div><div>UBICACIONES CONTADAS<h2 id="vCont">—</h2></div>
+                  <div>CON NOVEDAD<h2 id="vNov">—</h2></div><div>PENDIENTES<h2 id="vPen">—</h2></div>
+                </div>
+                <div class="vel-gauges">
+                  <div>AVANCE DEL INVENTARIO<div id="vg1"></div><b id="vp1">0%</b><small id="vd1"></small></div>
+                  <div>UBICACIONES CON NOVEDAD<div id="vg2"></div><b id="vp2">0%</b><small id="vd2"></small></div>
+                  <div>UBICACIONES OK<div id="vg3"></div><b id="vp3">0%</b><small id="vd3"></small></div>
+                </div>
+                <div class="vel-bars">
+                  <p>Avance del conteo <b id="vl1">0%</b></p><i><u id="vb1" style="background:#2495db"></u></i>
+                  <p>Ubicaciones con novedad <b id="vl2">0%</b></p><i><u id="vb2" style="background:#f2a900"></u></i>
+                  <p>Ubicaciones OK <b id="vl3">0%</b></p><i><u id="vb3" style="background:#20b486"></u></i>
+                </div>
+                <div class="vel-foot"><span id="velMsg">Esperando información...</span><button type="button" class="btn btn-primary btn-sm" id="velRefrescar">↻ ACTUALIZAR DATOS</button></div>
+              </div>
               <div class="report-chart-grid">
                 <article class="report-chart-card"><div class="report-chart-title"><span>Distribución del conteo</span><small>REFERENCIAS</small></div><div class="report-donut-wrap"><div class="report-donut" id="reportDonut"></div><div class="report-legend"><span><i class="legend-dot"></i>Contadas <strong id="reportLegendCounted">0</strong></span><span><i class="legend-dot teal"></i>Con serial <strong id="reportLegendSerial">0</strong></span><span><i class="legend-dot sky"></i>Pendientes <strong id="reportLegendPending">0</strong></span><span><i class="legend-dot gray"></i>Sin serial <strong id="reportLegendNoSerial">0</strong></span></div></div></article>
-                <article class="report-chart-card"><div class="report-chart-title"><span>Avance por jornada</span><small>PROGRESO</small></div><div class="report-area-chart" aria-label="Gráfico de avance por jornada"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:10px;margin-top:6px;"><span>Inicio</span><span>Hoy</span></div></article>
+                <article class="report-chart-card"><div class="report-chart-title"><span>Avance por jornada</span><small>PROGRESO</small></div><div class="report-area-chart" id="reportJornadas" aria-label="Gráfico de avance por jornada" style="height:170px;background:none;border:0;padding:8px 0 0;overflow-x:auto;align-items:stretch;"></div></article>
                 <article class="report-chart-card"><div class="report-chart-title"><span>Estado operativo</span><small>UBICACIONES</small></div><div class="report-bars"><div class="report-bar-line"><span>Cerradas</span><div class="report-bar-track"><div class="report-bar-fill green" id="reportClosedBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportClosedPct">0%</strong></div><div class="report-bar-line"><span>En curso</span><div class="report-bar-track"><div class="report-bar-fill" id="reportProgressBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportProgressPct">0%</strong></div><div class="report-bar-line"><span>Pendientes</span><div class="report-bar-track"><div class="report-bar-fill amber" id="reportPendingBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportPendingPct">0%</strong></div></div></article>
               </div>
               <article class="report-diff-card"><div class="report-diff-head"><span class="report-diff-title">⚠ Ubicaciones con diferencias</span><span class="tag tag-amber" id="reportDiffCount">0 ubicaciones</span></div><div class="report-diff-list" id="reportDiffList"><div class="report-diff-empty">No hay diferencias detectadas en este día.</div></div></article>
@@ -1981,19 +2022,62 @@ document.addEventListener('DOMContentLoaded', () => {
           auxFilter.innerHTML = '<option value="__ALL__">Todos los días</option>' + progs.map(p => `<option value="${escHtml(p.nombre)}">${escHtml(p.nombre)}</option>`).join('');
           auxFilter.value = state.selectedAuxProg || '__ALL__';
         }
-        const allBtn = `<button class="day-chip ${state.selectedProg === '__ALL__' ? 'active' : ''}" data-prog="__ALL__">Todos los días <span class="cnt">${state.items.length}</span></button>`;
-        const btns = progs.map(p => {
-          const isToday = esHoy(p.nombre);
-          return `<button class="day-chip ${state.selectedProg === p.nombre ? 'active' : ''} ${isToday ? 'today' : ''}" data-prog="${escHtml(p.nombre)}">${isToday ? '★ ' : ''}${escHtml(p.nombre)} <span class="cnt">${p.totalUbicaciones} ub · ${p.totalItems} ref</span></button>`;
-        }).join('');
-        chipsWrap.innerHTML = allBtn + btns;
-        chipsWrap.querySelectorAll('.day-chip').forEach(b => b.addEventListener('click', () => {
-          state.selectedProg = b.getAttribute('data-prog');
-          renderAll();
-        }));
+        $('dayFind').oninput = $('dayDate').onchange = renderDayCards;
+        renderDayCards();
         $('dayInfoText').textContent = state.selectedProg === '__ALL__'
-          ? 'Mostrando toda la programación (' + progs.length + ' día(s))'
+          ? progs.length + ' día(s) programados'
           : 'Filtrado por día: ' + state.selectedProg + (esHoy(state.selectedProg) ? ' (HOY)' : '');
+      }
+
+      // Fecha del día programado (dd/mm/aaaa, aaaa-mm-dd o nombre del día de esta semana)
+      function fechaDeProg(p) {
+        let m = String(p).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (m) return new Date(+m[1], m[2] - 1, +m[3]);
+        m = String(p).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (m) return new Date(+m[3], m[2] - 1, +m[1]);
+        const i = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'].indexOf(norm(p));
+        if (i < 0) return null;
+        const d = new Date(); d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + i);
+        return d;
+      }
+
+      function renderDayCards() {
+        const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+        const texto = norm($('dayFind').value), fecha = $('dayDate').value;
+        const dias = getProgramacionesList().map(p => {
+          const locs = getLocationsSummary(p.nombre);
+          const total = locs.reduce((n, l) => n + l.total, 0), hechas = locs.reduce((n, l) => n + l.contadas, 0);
+          const f = fechaDeProg(p.nombre);
+          const pct = total ? Math.floor(hechas * 100 / total) : 0;
+          return { nombre: p.nombre, locs, total, hechas, pct, f, atrasado: !!f && f < hoy && hechas < total };
+        });
+        const atrasados = dias.filter(d => d.atrasado);
+        $('dayAlert').innerHTML = atrasados.length
+          ? `<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12px;font-weight:700;">⚠ ${atrasados.length} día(s) atrasado(s), ${atrasados.reduce((n, d) => n + d.total - d.hechas, 0)} referencia(s) sin contar</div>` : '';
+        const iso = f => f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+        const vistos = dias.filter(d => (!texto || norm(d.nombre).includes(texto) || d.locs.some(l => norm(l.nombre).includes(texto))) && (!fecha || (d.f && iso(d.f) === fecha)))
+          .sort((a, b) => b.atrasado - a.atrasado);   // atrasados primero
+
+        const wrap = $('dayChips');
+        wrap.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;overflow:visible;';
+        wrap.innerHTML = `<button type="button" class="day-chip ${state.selectedProg === '__ALL__' ? 'active' : ''}" data-prog="__ALL__" style="grid-column:1/-1;">Todos los días <span class="cnt">${state.items.length}</span></button>` +
+          vistos.map(d => {
+            const sel = state.selectedProg === d.nombre, color = d.pct === 100 ? '#16a34a' : d.atrasado ? '#dc2626' : '#2563eb';
+            const tarjeta = `<button type="button" data-prog="${escHtml(d.nombre)}" style="text-align:left;background:#fff;color:#1e293b;border:${sel ? '2px solid ' + color : '1px solid #e2e8f0'};border-radius:10px;padding:9px 10px;cursor:pointer;">
+              <strong>${esHoy(d.nombre) ? '★ ' : ''}${escHtml(d.nombre)}</strong> <span style="float:right;font-weight:800;color:${color}">${d.pct}%</span>
+              <div style="height:6px;background:#e2e8f0;border-radius:3px;margin:5px 0;"><div style="height:6px;width:${d.pct}%;background:${color};border-radius:3px;"></div></div>
+              <small>${d.locs.length} ubic. · ${d.hechas}/${d.total} ref.${d.atrasado ? ' · <b style="color:#dc2626">Atrasado</b>' : d.pct === 100 ? ' · ✓ Completo' : ''}</small></button>`;
+            if (!sel) return tarjeta;
+            const filas = d.locs.map(l => {
+              const cerrada = state.ubicacionesCerradas[closeKeyOf(d.nombre, l.nombre)];
+              const estado = cerrada ? '🔒 Cerrada' : l.contadas === l.total ? '✓ Contada' : l.contadas ? '◐ En proceso' : '○ Pendiente';
+              return `<button type="button" class="btn btn-sm" data-loc="${escHtml(l.nombre)}" data-dia="${escHtml(d.nombre)}" style="justify-content:space-between;gap:8px;"><b>${escHtml(l.nombre)}</b><span>${l.contadas}/${l.total} · ${estado}</span></button>`;
+            }).join('');
+            return tarjeta + `<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;max-height:240px;overflow:auto;">${filas}</div>`;
+          }).join('') + (vistos.length ? '' : '<small>No hay días con ese filtro.</small>');
+        wrap.querySelectorAll('[data-prog]').forEach(b => b.onclick = () => { state.selectedProg = b.getAttribute('data-prog'); renderAll(); });
+        wrap.querySelectorAll('[data-loc]').forEach(b => b.onclick = () => enterLocation(b.getAttribute('data-dia'), b.getAttribute('data-loc')));
       }
 
       function updatePendingBadges() {
@@ -2034,8 +2118,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('reportProgressPct')) $('reportProgressPct').textContent = Math.max(0, 100 - locPct - (locs.length ? Math.round((locs.filter(l => !l.contadas).length / locs.length) * 100) : 0)) + '%'; setReportBar('reportProgressBar', avance);
         const pendingLocPct = locs.length ? Math.round((locs.filter(l => !l.contadas).length / locs.length) * 100) : 0;
         if ($('reportPendingPct')) $('reportPendingPct').textContent = pendingLocPct + '%'; setReportBar('reportPendingBar', pendingLocPct);
+        renderJornadas();
         renderReportDifferences();
         updatePendingBadges(); updateModuleMenuCounts();
+      }
+
+      // Una barra por jornada: % real de referencias contadas
+      function renderJornadas() {
+        $('reportJornadas').innerHTML = getProgramacionesList().map(p => {
+          const locs = getLocationsSummary(p.nombre);
+          const total = locs.reduce((n, l) => n + l.total, 0), hechas = locs.reduce((n, l) => n + l.contadas, 0);
+          const pct = total ? Math.floor(hechas * 100 / total) : 0;
+          const sel = state.selectedProg === '__ALL__' || state.selectedProg === p.nombre;
+          return `<div title="${escHtml(p.nombre)}: ${hechas} de ${total} referencias" style="flex:1;min-width:52px;display:flex;flex-direction:column;text-align:center;font-size:10px;opacity:${sel ? 1 : .45};">
+            <b style="font-size:12px;">${pct}%</b>
+            <div style="flex:1;display:flex;align-items:flex-end;background:#eef2f7;border-radius:5px 5px 0 0;margin:2px 4px;"><div style="width:100%;height:${pct}%;background:${pct === 100 ? '#16a34a' : '#0b83bd'};border-radius:5px 5px 0 0;"></div></div>
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.nombre)}</span><span style="color:#64748b;">${hechas}/${total}</span></div>`;
+        }).join('') || '<small>Sin programación cargada.</small>';
       }
 
       function renderLocations() {
@@ -2494,5 +2593,65 @@ document.addEventListener('DOMContentLoaded', () => {
       if (state.inAppsScript || state.config.apiUrl) cargarDatos(true); else activarDemo();
     })();
   </script>
+<script>
+// Velocímetros: todas las cifras salen de la hoja TOTAL UBICACIONES
+(function () {
+  const URL_HOJA = 'https://docs.google.com/spreadsheets/d/10ZLz8H_i-8kRf-RDLoQ3xaJADyqJvk9PVKhGRUTv54M/gviz/tq?gid=666932714&headers=1';
+  const $ = id => document.getElementById(id);
+  let datos = null, listo = false, espera = null;
+  const pct = n => datos.total ? Math.min(100, n * 100 / datos.total) : 0;
+
+  function pintar() {
+    if (!datos) return;
+    const d = datos;
+    $('vTotal').textContent = d.total; $('vCont').textContent = d.cont;
+    $('vNov').textContent = d.nov; $('vPen').textContent = Math.max(0, d.total - d.cont);
+    [[d.cont, d.cont + ' de ' + d.total + ' ubicaciones'], [d.nov, d.nov + ' ubicaciones con novedad'], [d.ok, d.ok + ' ubicaciones OK']].forEach(([n, detalle], i) => {
+      const k = i + 1, v = pct(n), texto = v.toFixed(1) + '%';
+      $('vp' + k).textContent = $('vl' + k).textContent = texto;
+      $('vd' + k).textContent = detalle;
+      $('vb' + k).style.width = v + '%';
+      if (!listo || !$('vg' + k).offsetParent) return;
+      const colores = k === 2   // en novedad, lo alto es rojo
+        ? { greenFrom: 0, greenTo: 30, yellowFrom: 30, yellowTo: 70, redFrom: 70, redTo: 100 }
+        : { redFrom: 0, redTo: 30, yellowFrom: 30, yellowTo: 70, greenFrom: 70, greenTo: 100 };
+      new google.visualization.Gauge($('vg' + k)).draw(
+        google.visualization.arrayToDataTable([['Indicador', 'Valor'], ['%', Math.round(v * 10) / 10]]),
+        Object.assign({ width: 170, height: 170, min: 0, max: 100, minorTicks: 5, majorTicks: ['0', '25', '50', '75', '100'] }, colores));
+    });
+  }
+  function fallo(msg) { $('velEstado').textContent = 'SIN CONEXIÓN'; $('velMsg').textContent = msg; }
+
+  // Se carga como <script> para que funcione desde cualquier dominio
+  window.velRespuesta = r => {
+    clearTimeout(espera);
+    try {
+      const limpio = t => String(t || '').trim().toUpperCase();
+      const cab = r.table.cols.map(c => limpio(c.label)), fila = r.table.rows[0].c;
+      const val = nombre => { const i = cab.indexOf(nombre); if (i < 0) throw new Error('Falta la columna ' + nombre); return Number(fila[i] && fila[i].v) || 0; };
+      datos = { total: val('TOTAL UBICACIONES'), cont: val('UBICACIONES CONTADAS'), nov: val('UBICACIONES CON NOVEDAD'), ok: val('UBICACIONES OK') };
+      pintar();
+      $('velEstado').textContent = '● CONECTADO';
+      $('velMsg').textContent = 'Actualizado: ' + new Date().toLocaleString('es-CO');
+    } catch (e) { fallo(e.message || 'No se pudo leer la hoja.'); }
+  };
+  function cargar() {
+    const sc = document.createElement('script');
+    const aviso = 'No se pudo leer la hoja. Compártela como "cualquier persona con el enlace: lector".';
+    sc.src = URL_HOJA + '&tqx=out:json;responseHandler:velRespuesta&t=' + Date.now();
+    sc.onload = () => sc.remove();
+    sc.onerror = () => { sc.remove(); fallo(aviso); };
+    clearTimeout(espera); espera = setTimeout(() => fallo(aviso), 10000);
+    document.body.appendChild(sc);
+  }
+  if (window.google && google.charts) {
+    google.charts.load('current', { packages: ['gauge'] });
+    google.charts.setOnLoadCallback(() => { listo = true; pintar(); });
+  }
+  new IntersectionObserver(e => { if (e[0].isIntersecting) pintar(); }).observe($('vel'));
+  $('velRefrescar').onclick = cargar;
+  cargar(); setInterval(cargar, 60000);
+})();
+</script>
 </body>
 </html>
