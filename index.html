@@ -1313,7 +1313,8 @@ document.addEventListener('DOMContentLoaded', () => {
         config: 'inv_ciclico_cfg_v5',
         queue: 'inv_ciclico_queue_v5',
         drafts: 'inv_ciclico_drafts_v5',
-        closed: 'inv_ciclico_closed_v5'
+        closed: 'inv_ciclico_closed_v5',
+        recounts: 'inv_ciclico_recounts_v1'
       };
 
       const DEMO_ITEMS = [
@@ -1334,6 +1335,7 @@ document.addEventListener('DOMContentLoaded', () => {
         serialesOrigenMapa: {},
         serialesSheet: {},
         conteosPrevios: {},
+        recounts: {},
         ubicacionesCerradas: {},
         queue: [],
         drafts: {},
@@ -1507,6 +1509,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { state.queue = JSON.parse(localStorage.getItem(STORAGE_KEYS.queue) || '[]') || []; } catch (e) { state.queue = []; }
         try { state.drafts = JSON.parse(localStorage.getItem(STORAGE_KEYS.drafts) || '{}') || {}; } catch (e) { state.drafts = {}; }
         try { state.ubicacionesCerradas = JSON.parse(localStorage.getItem(STORAGE_KEYS.closed) || '{}') || {}; } catch (e) { state.ubicacionesCerradas = {}; }
+        try { state.recounts = JSON.parse(localStorage.getItem(STORAGE_KEYS.recounts) || '{}') || {}; } catch (e) { state.recounts = {}; }
 
         $('inputAuxTop').value = state.config.auxiliar || '';
         $('cfgAux').value = state.config.auxiliar || '';
@@ -1700,46 +1703,127 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         return filas.sort((a, b) => String(a.fila[1]).localeCompare(String(b.fila[1]), 'es', { numeric: true }));
       }
-      const COLS_DIF = ['Programación', 'Ubicación', 'Referencia', 'Descripción', 'Serial', 'Sistema', 'Contado', 'Diferencia', 'Tipo', 'Auxiliar'];
+      // Migración del historial existente de CONTEOS (filas reales 21-32, snapshot 28-29/12/2026).
+      // El HTML ya no depende de que la pestaña siga existiendo: cruza las rondas guardadas con UNIDADES.
+      const LEGACY_RECOUNT_SEED = [
+        { ref: '9160946', fabricante: 'L0H28', ubicacion: '07-A-37', almacen: '2001291505', nombre: 'IMPRE', unidades: 4, seriales: ['sin serial'], rondas: [{ cantidad: 3, fecha: '27/12/2026' }, { cantidad: 4, fecha: '28/12/2026' }] },
+        { ref: '9160948', fabricante: 'L0H30', ubicacion: '07-A-39', almacen: '2001291507', nombre: 'IMPRE', unidades: 6, seriales: ['sin serial'], rondas: [{ cantidad: 7, fecha: '27/12/2026' }, { cantidad: 6, fecha: '28/12/2026' }] },
+        { ref: '9160950', fabricante: 'L0H32', ubicacion: '07-A-41', almacen: '2001291509', nombre: 'IMPRE', unidades: 8, seriales: ['sin serial'], rondas: [{ cantidad: 9, fecha: '27/12/2026' }, { cantidad: 8, fecha: '28/12/2026' }] },
+        { ref: '9160953', fabricante: 'L0H35', ubicacion: '07-A-44', almacen: '2001291512', nombre: 'IMPRE', unidades: 11, seriales: ['sin serial'], rondas: [{ cantidad: 15, fecha: '27/12/2026' }, { cantidad: 11, fecha: '28/12/2026' }] },
+        { ref: '9160955', fabricante: 'L0H37', ubicacion: '07-A-46', almacen: '2001291512', nombre: 'IMPRE', unidades: 4, seriales: ['123460', '123461', '123462', '123463'], rondas: [{ cantidad: 6, fecha: '27/12/2026' }, { cantidad: 5, fecha: '28/12/2026' }, { cantidad: 4, fecha: '29/12/2026' }] }
+      ];
+      function legacyRecountFor(it) {
+        return LEGACY_RECOUNT_SEED.find(x => norm(x.ref) === norm(it.referencia) && norm(x.ubicacion) === norm(it.ubicacion)) || null;
+      }
+      function getReportRecountRows() {
+        const rows = filasDiferencias();
+        LEGACY_RECOUNT_SEED.forEach(seed => {
+          if (rows.some(f => norm(f.it.referencia) === norm(seed.ref) && norm(f.it.ubicacion) === norm(seed.ubicacion))) return;
+          const item = { programacion: 'HISTORIAL CONTEOS', ubicacion: seed.ubicacion, referencia: seed.ref, codigoBarras: seed.fabricante,
+            descripcion: seed.nombre, requiereSerial: seed.seriales[0] !== 'sin serial', tieneListaSeriales: seed.seriales[0] !== 'sin serial',
+            serialesEsperados: seed.seriales[0] === 'sin serial' ? [] : seed.seriales.slice(), cantidadSistema: seed.unidades,
+            tieneCantidadSistema: true, unidadAlmacen: seed.almacen, cantidad: seed.unidades, seriales: [], saved: true };
+          rows.push({ it: item, tipo: 'HISTORIAL', fila: ['HISTORIAL CONTEOS', seed.ubicacion, seed.ref, seed.nombre, '', seed.unidades, '', '', 'HISTORIAL', ''] });
+        });
+        return rows.sort((a,b) => String(a.it.ubicacion).localeCompare(String(b.it.ubicacion), 'es', { numeric: true }));
+      }
+      const COLS_CONTEOS = ['META DIA', 'MATERIAL', 'PIEZA FABRICANTE', 'SERIAL', 'UNIDADES', 'Ubicación', 'Unidad almacén', 'Nombre 1', 'CONTEO', 'PROGRAMACIÓN ORIGEN', 'C1', 'C2', 'C3', 'C4', 'Estado'];
+
+      function datosReconteo(it) {
+        const d = getDraft(it), key = itemKeyOf(it), legacy = legacyRecountFor(it);
+        const saved = state.recounts[key];
+        let rounds = Array.isArray(saved) ? saved : (saved && Array.isArray(saved.rounds) ? saved.rounds : null);
+        if (!rounds) rounds = legacy ? legacy.rondas.slice(1) : [];
+        const roundValues = rounds.map(x => x && typeof x === 'object' ? Number(x.cantidad) : Number(x));
+        const inicial = legacy ? Number(legacy.rondas[0].cantidad) : (d.requiereSerial ? (d.seriales || []).length : Number(d.cantidad || 0));
+        const sistema = it.esNoListado ? 0 : (it.tieneCantidadSistema ? Number(it.cantidadSistema) : (legacy ? Number(legacy.unidades) : inicial));
+        const valores = [inicial].concat(roundValues).slice(0, 4);
+        let estado = 'PENDIENTE C1';
+        for (let i = 0; i < valores.length; i++) {
+          if (Number(valores[i]) === sistema) { estado = 'CUADRA EN C' + (i + 1); break; }
+          if (i === valores.length - 1) estado = valores.length >= 4 ? 'REVISAR' : 'PENDIENTE C' + (i + 2);
+        }
+        const origen = rounds.length > 1 ? ((rounds[rounds.length - 2] && rounds[rounds.length - 2].fecha) || '') : (legacy ? legacy.rondas[0].fecha : (d.savedAt || ''));
+        const cuadra = estado.match(/^CUADRA EN C([1-4])$/);
+        const siguiente = Math.min(4, valores.length + 1);
+        const conteoRegistro = cuadra ? Number(cuadra[1]) : siguiente;
+        const fechaActual = rounds.length ? ((rounds[rounds.length - 1] && rounds[rounds.length - 1].fecha) || '') : (legacy && legacy.rondas.length ? legacy.rondas[0].fecha : '');
+        return { d, key, rounds, inicial, sistema, valores, estado, siguiente, conteoRegistro, origen, fechaActual };
+      }
+
+      function guardarReconteo(key, round, value) {
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 0) { toast('Ingresa un conteo entero igual o mayor que cero.', 'warn'); return; }
+        const saved = state.recounts[key];
+        let actual = Array.isArray(saved) ? saved.slice() : (saved && Array.isArray(saved.rounds) ? saved.rounds.slice() : null);
+        if (!actual) {
+          const partes = String(key).split('||'), legacy = LEGACY_RECOUNT_SEED.find(x => norm(x.ubicacion) === norm(partes[1]) && norm(x.ref) === norm(partes[2]));
+          actual = legacy ? legacy.rondas.slice(1).map(x => ({ cantidad: x.cantidad, fecha: x.fecha })) : [];
+        }
+        const index = round - 2;
+        if (index < 0 || index > 2 || index > actual.length) return;
+        actual[index] = { cantidad: n, fecha: new Date().toISOString().slice(0, 10) };
+        state.recounts[key] = { rounds: actual };
+        try { localStorage.setItem(STORAGE_KEYS.recounts, JSON.stringify(state.recounts)); } catch (e) { toast('No se pudo guardar en este navegador.', 'err'); }
+        renderReportDifferences();
+        toast('Conteo C' + round + ' guardado en este navegador.', 'ok');
+      }
+
+      function filasFormatoConteos(filas, iso) {
+        const items = [...new Map(filas.map(f => [itemKeyOf(f.it), f.it])).values()];
+        const metaDia = iso ? iso.split('-').reverse().join('/') : new Date().toLocaleDateString('es-CO');
+        const rows = [];
+        items.forEach(it => {
+          const r = datosReconteo(it), seriales = it.tieneListaSeriales && it.serialesEsperados && it.serialesEsperados.length ? it.serialesEsperados : ['sin serial'];
+          const siguiente = r.conteoRegistro;
+          const celdas = [r.valores[0] ?? '', r.valores[1] ?? '', r.valores[2] ?? '', r.valores[3] ?? ''];
+          const estado = r.estado;
+          const fechaFila = r.fechaActual ? String(r.fechaActual) : iso;
+          const metaDiaFila = fechaFila ? (fechaFila.includes('/') ? fechaFila : fechaFila.split('-').reverse().join('/')) : metaDia;
+          const origenFecha = r.origen ? (String(r.origen).slice(0, 10).includes('-') ? String(r.origen).slice(0, 10).split('-').reverse().join('/') : String(r.origen).slice(0, 10)) : '';
+          seriales.forEach(sn => rows.push([metaDiaFila, it.referencia || '', it.codigoBarras || '', sn, it.tieneListaSeriales ? 1 : (it.tieneCantidadSistema ? Number(it.cantidadSistema) : 0), it.ubicacion || '', it.unidadAlmacen || it.unidadAlmacenId || '', it.descripcion || '', siguiente, origenFecha, ...celdas, estado]));
+        });
+        return rows;
+      }
 
       function renderReportDifferences() {
-        const filas = filasDiferencias(), list = $('reportDiffList'), count = $('reportDiffCount');
+        const filas = getReportRecountRows(), list = $('reportDiffList'), count = $('reportDiffCount');
         if (!list || !count) return;
         const n = new Set(filas.map(f => f.fila[1])).size;
         count.textContent = n + (n === 1 ? ' ubicación' : ' ubicaciones');
         list.style.display = 'block';
         const celda = 'border:1px solid #cbd5e1;padding:4px 7px;white-space:nowrap;';
-        const fecha = $('fecha2') ? $('fecha2').value : '';
+        const fecha = $('fecha2') ? $('fecha2').value : new Date().toISOString().slice(0, 10);
+        const conteos = filasFormatoConteos(filas, fecha);
         list.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
-            <label>Fecha 2º conteo <input type="date" id="fecha2" value="${fecha}" style="width:auto;"></label>
-            <button type="button" class="btn btn-sm btn-teal" id="btnExcelDif" ${filas.length ? '' : 'disabled'}>⬇ Descargar Excel</button></div>` +
-          (filas.length ? `<div style="overflow:auto;max-height:340px;background:#fff;"><table style="border-collapse:collapse;width:100%;font-size:12px;">
-            <thead><tr>${COLS_DIF.map(c => `<th style="${celda}background:#166534;color:#fff;position:sticky;top:0;">${c}</th>`).join('')}</tr></thead>
-            <tbody>${filas.map(f => `<tr style="background:${f.tipo === 'FALTANTE' ? '#fee2e2' : '#fef3c7'}">${f.fila.map(v => `<td style="${celda}">${escHtml(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-            : '<div class="report-diff-empty">✓ No hay diferencias detectadas en este día.</div>');
+            <label>Fecha del conteo <input type="date" id="fecha2" value="${fecha}" style="width:auto;"></label>
+            <button type="button" class="btn btn-sm btn-teal" id="btnExcelDif" ${conteos.length ? '' : 'disabled'}>⬇ Descargar Excel CONTEOS</button>
+            <small>Historial existente C1–C3 migrado desde CONTEOS y cruzado contra UNIDADES. Los nuevos reconteos se ingresan aquí y quedan guardados en este navegador.</small></div>` +
+          (conteos.length ? `<div style="overflow:auto;max-height:420px;background:#fff;"><table style="border-collapse:collapse;width:100%;font-size:12px;">
+            <thead><tr>${COLS_CONTEOS.map(c => `<th style="${celda}background:#166534;color:#fff;position:sticky;top:0;">${escHtml(c)}</th>`).join('')}</tr></thead>
+            <tbody>${conteos.map((row, idx) => { const f = filas.find(x => String(x.it.referencia || '') === String(row[1]) && String(x.it.ubicacion || '') === String(row[5])); const r = f ? datosReconteo(f.it) : null; const necesita = r && r.siguiente <= 4 && !r.estado.startsWith('CUADRA');
+              return `<tr style="background:${r && r.estado.startsWith('CUADRA') ? '#f0fdf4' : '#fff7ed'}">${row.map((v, ci) => {
+                if (ci === 8 && necesita) return `<td style="${celda}">C${r.siguiente}<div style="display:flex;gap:4px;align-items:center"><input type="number" min="0" step="1" inputmode="numeric" id="recount-${idx}" placeholder="Conteo" style="width:90px;padding:5px"/><button type="button" class="btn btn-sm btn-primary" data-recount-key="${encodeURIComponent(r.key)}" data-recount-round="${r.siguiente}" data-recount-input="recount-${idx}">Guardar</button></div></td>`;
+                return `<td style="${celda}">${escHtml(String(v))}</td>`;
+              }).join('')}</tr>`;
+            }).join('')}</tbody></table></div>` : '<div class="report-diff-empty">✓ No hay diferencias que requieran reconteo para este día.</div>');
         $('btnExcelDif').onclick = descargarExcelDiferencias;
+        list.querySelectorAll('[data-recount-key]').forEach(btn => btn.onclick = () => {
+          const input = document.getElementById(btn.dataset.recountInput);
+          if (!input || input.value === '') { toast('Escribe el conteo manual antes de guardarlo.', 'warn'); return; }
+          guardarReconteo(decodeURIComponent(btn.dataset.recountKey), Number(btn.dataset.recountRound), input.value);
+        });
       }
 
       function descargarExcelDiferencias() {
         if (!window.XLSX) { toast('No cargó la librería de Excel. Revisa tu internet.', 'err'); return; }
-        const filas = filasDiferencias(), iso = $('fecha2').value;
-        const fecha = iso ? iso.split('-').reverse().map(Number).join('/') : '';
-        const dif = [COLS_DIF.concat('Conteo 2', 'Auxiliar 2', 'Observación')].concat(filas.map(f => f.fila));
-        // Mismas columnas de la pestaña inventario, lista para pegar y programar el 2º conteo
-        const inv = [['META DIA ', 'MATERIAL', 'PIEZA FABRICANTE', 'SERIAL', 'UNIDADES', 'Ubicación', 'Unidad almacén', 'Nombre 1']];
-        new Set(filas.map(f => f.it)).forEach(it => {
-          const base = (serial, und) => inv.push([fecha, it.referencia, it.codigoBarras || '', serial, und, it.ubicacion, '', it.descripcion || '']);
-          if (it.tieneListaSeriales) it.serialesEsperados.forEach(sn => base(sn, 1));
-          else base('sin serial', it.tieneCantidadSistema ? Number(it.cantidadSistema) : 0);
-        });
-        const libro = XLSX.utils.book_new();
-        [['Diferencias', dif], ['Para inventario', inv]].forEach(([nombre, datos]) => {
-          const hoja = XLSX.utils.aoa_to_sheet(datos);
-          hoja['!cols'] = datos[0].map(() => ({ wch: 18 }));
-          hoja['!autofilter'] = { ref: hoja['!ref'] };
-          XLSX.utils.book_append_sheet(libro, hoja, nombre);
-        });
-        XLSX.writeFile(libro, 'segundo_conteo_' + (iso || new Date().toISOString().slice(0, 10)) + '.xlsx');
+        const filas = getReportRecountRows(), iso = $('fecha2').value;
+        const datos = [COLS_CONTEOS].concat(filasFormatoConteos(filas, iso));
+        const libro = XLSX.utils.book_new(), hoja = XLSX.utils.aoa_to_sheet(datos);
+        hoja['!cols'] = [14,16,20,18,12,16,18,28,10,18,10,10,10,10,20].map(wch => ({ wch }));
+        hoja['!autofilter'] = { ref: hoja['!ref'] };
+        XLSX.utils.book_append_sheet(libro, hoja, 'CONTEOS');
+        XLSX.writeFile(libro, 'conteos_diferencias_' + (iso || new Date().toISOString().slice(0, 10)) + '.xlsx');
       }
 
       function getItemsForActiveLocation() {
