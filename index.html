@@ -517,6 +517,8 @@
         <nav class="module-menu" aria-label="Módulos principales">
           <div class="module-menu-title"><span>MENÚ PRINCIPAL</span><span>⌄</span></div>
           <button type="button" class="module-menu-item" data-module="moduleProgramBody" aria-controls="moduleProgramBody"><span class="menu-icon">▦</span><span>Programación y Reporte</span><span class="menu-count" id="menuProgramCount">—</span></button>
+        <button type="button" class="module-menu-item" data-module="moduleDiffBody" aria-controls="moduleDiffBody"><span class="menu-icon">⚠</span><span>Diferencias</span><span class="menu-count" id="menuDiffCount">0</span></button>
+
           <button type="button" class="module-menu-item" data-module="moduleAuxBody" aria-controls="moduleAuxBody"><span class="menu-icon">♙</span><span>Auxiliar</span><span class="menu-count" id="menuAuxCount">—</span></button>
           <div class="module-menu-foot">Elige un módulo para continuar. Tus cambios se guardan automáticamente.</div>
         </nav>
@@ -586,10 +588,21 @@
                 <article class="report-chart-card"><div class="report-chart-title"><span>Avance por jornada</span><small>PROGRESO</small></div><div class="report-area-chart" id="reportJornadas" aria-label="Gráfico de avance por jornada" style="height:170px;background:none;border:0;padding:8px 0 0;overflow-x:auto;align-items:stretch;"></div></article>
                 <article class="report-chart-card"><div class="report-chart-title"><span>Estado operativo</span><small>UBICACIONES</small></div><div class="report-bars"><div class="report-bar-line"><span>Cerradas</span><div class="report-bar-track"><div class="report-bar-fill green" id="reportClosedBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportClosedPct">0%</strong></div><div class="report-bar-line"><span>En curso</span><div class="report-bar-track"><div class="report-bar-fill" id="reportProgressBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportProgressPct">0%</strong></div><div class="report-bar-line"><span>Pendientes</span><div class="report-bar-track"><div class="report-bar-fill amber" id="reportPendingBar" style="width:0%"></div></div><strong class="report-bar-value" id="reportPendingPct">0%</strong></div></div></article>
               </div>
-              <article class="report-diff-card"><div class="report-diff-head"><span class="report-diff-title">⚠ Ubicaciones con diferencias</span><span class="tag tag-amber" id="reportDiffCount">0 ubicaciones</span></div><div class="report-diff-list" id="reportDiffList"><div class="report-diff-empty">No hay diferencias detectadas en este día.</div></div></article>
-            </div>
           </div>
         </section>
+        <section class="home-module" style="border-top:4px solid #ea580c" aria-labelledby="moduleDiffTitle">
+  <div class="module-heading module-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="moduleDiffBody">
+    <span class="module-index" style="background:#fff7ed;color:#c2410c">⚠</span>
+    <div>
+      <h2 id="moduleDiffTitle">Diferencias y reconteos</h2>
+      <p>Ubicaciones con diferencias del día seleccionado en Programación.</p>
+    </div>
+    <span class="module-chevron" aria-hidden="true">⌄</span>
+  </div>
+  <div class="module-body" id="moduleDiffBody">
+    <article class="report-diff-card"><div class="report-diff-head"><span class="report-diff-title">⚠ Ubicaciones con diferencias</span><span class="tag tag-amber" id="reportDiffCount">0 ubicaciones</span></div><div class="report-diff-list" id="reportDiffList"><div class="report-diff-empty">No hay diferencias detectadas en este día.</div></div></article>
+  </div>
+</section>
 
         <section class="home-module module-aux" aria-labelledby="moduleAuxTitle">
           <div class="module-heading module-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="moduleAuxBody">
@@ -2560,7 +2573,8 @@ document.addEventListener('DOMContentLoaded', () => {
           saveModulePrefs();
         }
       }
-      function updateModuleMenuCounts() {
+     function updateModuleMenuCounts() {
+        if ($('menuDiffCount')) $('menuDiffCount').textContent = parseInt($('reportDiffCount').textContent, 10) || 0;
         if ($('menuProgramCount')) $('menuProgramCount').textContent = document.querySelectorAll('#dayChips .day-chip').length || '—';
         if ($('menuReportCount')) $('menuReportCount').textContent = $('kpiPendientesEnvio')?.textContent || '0';
         if ($('menuAuxCount')) $('menuAuxCount').textContent = document.querySelectorAll('#locationsGrid .loc-card').length || '0';
@@ -2780,7 +2794,37 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   new IntersectionObserver(e => { if (e[0].isIntersecting) pintar(); }).observe($('vel'));
   $('velRefrescar').onclick = cargar;
-  cargar(); setInterval(cargar, 60000);
+  cargar();
+})();
+</script>
+<style>#velRefrescar{display:none!important}</style>
+<script>
+(function () {
+
+  const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
+  const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
+  // El botón ↻ Actualizar recarga todo
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#btnReload')) return;
+    e.stopPropagation();
+    if (!navigator.onLine) { alert('Sin internet. Intenta de nuevo cuando tengas conexión.'); return; }
+
+    const drafts = leer('inv_ciclico_drafts_v5', {});
+    const pendientes = new Set(leer('inv_ciclico_queue_v5', [])
+      .filter(r => !r.synced)
+      .map(r => [r.programacion || 'SIN PROGRAMACIÓN', r.ubicacion, r.referencia].map(norm).join('||')));
+
+    // Borra solo lo ya enviado o vacío; conserva lo pendiente y lo que está sin guardar
+    Object.keys(drafts).forEach(k => {
+      const d = drafts[k];
+      const sinGuardar = !d.saved && (Number(d.cantidad) || (d.seriales || []).length || d.observaciones);
+      if (!pendientes.has(k) && !sinGuardar) delete drafts[k];
+    });
+    try { localStorage.setItem('inv_ciclico_drafts_v5', JSON.stringify(drafts)); } catch (err) {}
+
+    location.reload();
+  }, true);
 })();
 </script>
 </body>
